@@ -9,6 +9,8 @@ or plugins are required.
 - WASD / arrows: move; mouse: aim.
 - Left mouse / Space: punch (hold to repeat).
 - Right mouse / E: swap to the eligible body closest to the mouse cursor.
+- Mouse wheel: cycle eligible bodies; the chosen body stays selected even
+  when the mouse moves. Right mouse / E confirms that selection.
 - Q: self-damage and emergency escape.
 - R: restart, including during play.
 - L: toggle enemy movement freeze (enemies can still attack).
@@ -28,9 +30,18 @@ window to swap with a tainted enemy within 230 pixels. Swaps ignore walls;
 punches do not. Each window allows one exchange of occupants. Bodies retain
 their position, health, and fatal countdown.
 
+With eligible targets in an open swap window, the simulation slows to 25%
+speed to give time to choose. Target selection ignores walls and cycles in
+stable scene order, wrapping in either direction. Ineligible targets are
+skipped. If a selected target dies or leaves range, targeting falls back to
+the mouse. Normal speed returns on swap, expiry, no eligible targets, death,
+room clear, or scene exit/restart. Swap and fatal timers both use simulation
+time (a 1.1-second window lasts 4.4 real seconds at 25% speed).
+
 Q subtracts 4 HP per press and opens a 3-second swap window with 430-pixel range.
-Nonlethal self-damage does not force the body to die. Further presses subtract
-another 4 HP and reopen the window. Full-health bodies
+Nonlethal self-damage does not force the body to die. Self-damage is blocked
+while any swap window is open, including windows triggered by enemy hits.
+After a window closes, Q can subtract another 4 HP to open a new one. Full-health bodies
 are eligible during this emergency window, entering player control at 50% HP.
 Tainted targets keep their existing health. Enemy hits cannot downgrade this
 window. If Q reduces health to zero, a 3-second fatal countdown gives the player
@@ -43,7 +54,7 @@ expires. Clear all hostile occupants to win; the player-controlled body survives
 
 The 4-HP self-damage cost and lethal-hit grace are prototype tuning choices.
 Damage cost, timing, range, movement speeds, and punch values are exported in the inspector.
-There is no slow motion, procedural generation, parry, or weapon variety yet.
+There is no procedural generation, parry, or weapon variety yet.
 
 ## Scene structure
 

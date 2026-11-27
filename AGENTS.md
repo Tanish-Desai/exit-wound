@@ -23,8 +23,12 @@ roguelike built around body swapping and inherited weapons.
   player control at 50% of its maximum health. Each window permits one swap.
 - Clear a room by eliminating hostile occupants; the final occupied body
   becomes the player's body for the next room.
-- No slow motion in the core prototype. Later slow motion belongs to the
-  swap animation, not movement-driven simulation speed.
+- Mouse wheel cycles eligible swap targets through walls in stable order.
+- Block self-damage while any swap window is open, including normal windows.
+  A wheel-selected target stays selected until invalid or the window ends.
+- Slow the simulation to 25% while a swap window has eligible targets.
+  Window and fatal countdown timers both follow simulation time. Restore
+  normal speed after swapping, expiry, no eligible targets, or scene exit.
 - Treat these as initial recommendations; explicit user decisions override them.
 
 ## Scope and phases

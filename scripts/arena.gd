@@ -5,10 +5,13 @@ extends Node2D
 @export var normal_range: float = 230.0
 @export var emergency_range: float = 430.0
 @export_range(1.0, 100.0, 1.0) var self_damage_amount: float = 4.0
+@export_range(0.05, 1.0, 0.05) var swap_time_scale: float = 0.25
 
 var bodies: Array[ArenaBody] = []
 var player: ArenaBody
 var selected: ArenaBody
+var wheel_selection: bool = false
+var targeting_slowed: bool = false
 var swap_left: float = 0.0
 var emergency: bool = false
 var finished: bool = false
@@ -73,6 +76,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 	if finished:
 		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			cycle_target(1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			cycle_target(-1)
 	if event.is_action_pressed("toggle_enemy_motion"):
 		enemy_motion_frozen = not enemy_motion_frozen
 	if event.is_action_pressed("toggle_enemy_attacks"):
@@ -93,17 +101,20 @@ func _process(delta: float) -> void:
 		swap_left = maxf(0.0, swap_left - delta)
 		swap_flash = maxf(0.0, swap_flash - delta)
 		select_target()
+	update_targeting_speed()
 	update_hud()
 	queue_redraw()
 
 func inflict_self_damage() -> bool:
-	if finished or not player.alive or player.fatal_left >= 0.0:
+	if finished or not player.alive or player.fatal_left >= 0.0 or swap_left > 0.0:
 		return false
 	player.take_damage(self_damage_amount, null)
 	if player.health <= 0.0:
 		player.fatal_left = emergency_window
 	emergency = true
 	swap_left = emergency_window
+	select_target()
+	update_targeting_speed()
 	return true
 
 func _on_body_damaged(body: ArenaBody, attacker: ArenaBody) -> void:
@@ -112,6 +123,8 @@ func _on_body_damaged(body: ArenaBody, attacker: ArenaBody) -> void:
 		if swap_left <= 0.0 or not emergency:
 			emergency = false
 			swap_left = normal_window
+		select_target()
+		update_targeting_speed()
 
 func can_swap(target: ArenaBody) -> bool:
 	if finished or swap_left <= 0.0 or not is_instance_valid(target):
@@ -139,9 +152,34 @@ func swap_to(target: ArenaBody) -> bool:
 	swap_left = 0.0
 	emergency = false
 	selected = null
+	wheel_selection = false
+	update_targeting_speed()
 	return true
 
+func eligible_targets() -> Array[ArenaBody]:
+	# Scene order stays stable as bodies move past one another in a crowd.
+	var targets: Array[ArenaBody] = []
+	for body: ArenaBody in bodies:
+		if can_swap(body):
+			targets.append(body)
+	return targets
+
+func cycle_target(direction: int) -> void:
+	var targets: Array[ArenaBody] = eligible_targets()
+	if targets.is_empty():
+		selected = null
+		wheel_selection = false
+		return
+	select_target()
+	var index: int = targets.find(selected)
+	selected = targets[posmod(index + direction, targets.size())]
+	wheel_selection = true
+
 func select_target() -> void:
+	# Scrolling locks the choice: cursor motion and confirmation must not replace it.
+	if wheel_selection and can_swap(selected):
+		return
+	wheel_selection = false
 	selected = null
 	var nearest: float = INF
 	for body: ArenaBody in bodies:
@@ -151,6 +189,16 @@ func select_target() -> void:
 		if distance < nearest:
 			nearest = distance
 			selected = body
+
+func update_targeting_speed() -> void:
+	var should_slow: bool = not finished and not eligible_targets().is_empty()
+	if should_slow == targeting_slowed:
+		return
+	targeting_slowed = should_slow
+	Engine.time_scale = swap_time_scale if targeting_slowed else 1.0
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 func has_clear_strike(source: ArenaBody, target: ArenaBody) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(source.global_position, target.global_position, 1)
@@ -190,6 +238,8 @@ func _on_body_died(body: ArenaBody) -> void:
 	elif hostile_count() == 0:
 		finished = true
 		$HUD/Outcome.text = "ROOM CLEARED\nPress R to play again"
+	select_target()
+	update_targeting_speed()
 
 func hostile_count() -> int:
 	var count: int = 0
@@ -205,7 +255,8 @@ func update_hud() -> void:
 		$HUD/Hint.text = "Run complete."
 	elif swap_left > 0.0:
 		var mode: String = "EMERGENCY" if emergency else "TAINTED ONLY"
-		$HUD/Hint.text = "SWAP OPEN %.1fs / %s / range %d — aim toward a ringed body, RMB or E" % [swap_left, mode, emergency_range if emergency else normal_range]
+		var target_text: String = "%s (%d HP)" % [selected.name, ceili(selected.health)] if is_instance_valid(selected) else "no eligible target"
+		$HUD/Hint.text = "SWAP %.1fs / %s — %s — Wheel: choose / RMB or E: swap%s" % [swap_left, mode, target_text, " / SLOW" if targeting_slowed else ""]
 	else:
 		$HUD/Hint.text = "SWAP CLOSED — punch to taint; take a hit to open a window, or press Q for an emergency escape."
 

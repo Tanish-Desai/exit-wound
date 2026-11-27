@@ -30,6 +30,12 @@ func press_key(key: int) -> void:
 	event.pressed = true
 	arena._unhandled_input(event)
 
+func scroll(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	arena._unhandled_input(event)
+
 func run() -> void:
 	await fresh_arena()
 	var old: ArenaBody = arena.player
@@ -43,6 +49,7 @@ func run() -> void:
 	check(not arena.can_swap(target), "Taint alone must not open a swap window")
 	old.take_damage(20.0, target)
 	check(arena.can_swap(target), "Enemy damage should open the normal window")
+	check(not arena.inflict_self_damage() and old.health == 80.0 and not arena.emergency, "Normal swap windows must also block self-damage and emergency upgrades")
 	check(not arena.can_swap(arena.bodies[2]), "Healthy enemies must be ineligible for ordinary swaps")
 	arena._process(arena.normal_window + 0.01)
 	check(not arena.can_swap(target), "Expired windows must reject swaps")
@@ -81,7 +88,9 @@ func run() -> void:
 	target.position = Vector2(540, 384)
 	check(arena.inflict_self_damage(), "Self-damage should open an emergency window")
 	check(old.health == 96.0 and old.fatal_left < 0.0, "Nonlethal self-damage should cost 4 HP without a fatal countdown")
-	check(arena.inflict_self_damage() and old.health == 92.0, "Self-damage should be repeatable and subtract another 4 HP")
+	check(not arena.inflict_self_damage() and old.health == 96.0, "Self-damage must be blocked during a swap window without costing HP")
+	arena._process(arena.emergency_window + 0.01)
+	check(arena.inflict_self_damage() and old.health == 92.0, "Self-damage should be available again after the window expires")
 	old.take_damage(0.5, target)
 	check(arena.emergency and arena.swap_left == arena.emergency_window, "Enemy hits must preserve the emergency window")
 	check(arena.can_swap(target), "Emergency swaps should reach healthy targets beyond ordinary range")
@@ -99,6 +108,7 @@ func run() -> void:
 	check(arena.inflict_self_damage(), "A fresh run should permit self-damage")
 	old._physics_process(arena.emergency_window + 0.01)
 	check(old.alive and not arena.finished, "Nonlethal self-damage should not force an escape")
+	arena._process(arena.emergency_window + 0.01)
 	old.health = 4.0
 	check(arena.inflict_self_damage() and old.health == 0.0 and old.fatal_left == arena.emergency_window, "Lethal self-damage should grant the extended last-chance window")
 	check(not arena.inflict_self_damage(), "Self-damage must not refresh a fatal countdown")
@@ -153,7 +163,52 @@ func run() -> void:
 			body.take_damage(100.0, arena.player)
 	check(arena.finished and arena.player.alive and arena.hostile_count() == 0, "Eliminating every hostile should clear the room")
 	check(not arena.inflict_self_damage(), "Completed rounds must reject new actions")
+
 	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	var other: ArenaBody = arena.bodies[2]
+	old.position = Vector2(416, 352)
+	target.position = Vector2(544, 352)
+	other.position = Vector2(544, 390)
+	target.health = 66.0
+	other.health = 66.0
+	await physics_frame
+	old.take_damage(20.0, target)
+	check(is_equal_approx(Engine.time_scale, 0.25), "An eligible swap window should slow simulation")
+	check(arena.eligible_targets().has(target), "Wheel targets must include bodies hidden behind walls")
+	arena.selected = target
+	arena.wheel_selection = true
+	scroll(MOUSE_BUTTON_WHEEL_DOWN)
+	check(arena.selected == other, "Wheel down should choose the next eligible body")
+	scroll(MOUSE_BUTTON_WHEEL_DOWN)
+	check(arena.selected == target, "Wheel selection should wrap and skip ineligible bodies")
+	scroll(MOUSE_BUTTON_WHEEL_UP)
+	check(arena.selected == other, "Wheel up should cycle in reverse")
+	arena.select_target()
+	check(arena.selected == other, "Automatic cursor selection must preserve a wheel choice")
+	press_key(KEY_E)
+	check(arena.player == other, "Confirmation must swap into the wheel-selected body")
+	check(Engine.time_scale == 1.0 and not arena.wheel_selection, "Swapping must restore speed and clear the selection lock")
+	arena.inflict_self_damage()
+	arena._process(arena.emergency_window + 0.01)
+	check(Engine.time_scale == 1.0 and arena.selected == null, "Window expiry should restore speed and clear selection")
+	arena.inflict_self_damage()
+	arena.selected = target
+	arena.wheel_selection = true
+	target.position = Vector2(2000, 2000)
+	arena.select_target()
+	check(arena.selected != target, "Out-of-range selected bodies must be replaced")
+	for body: ArenaBody in arena.bodies:
+		if body != arena.player:
+			body.position = Vector2(2000, 2000)
+	arena.update_targeting_speed()
+	check(Engine.time_scale == 1.0, "Having no eligible targets must restore normal speed")
+	target.position = arena.player.position + Vector2(50, 0)
+	arena.update_targeting_speed()
+	check(Engine.time_scale == arena.swap_time_scale, "Reentering range should restore targeting slow motion")
+	await fresh_arena()
+	check(Engine.time_scale == 1.0, "Scene exit/restart must not leak slow motion")
 	check(not arena.finished and arena.hostile_count() == 4 and arena.player.health == 100.0, "A new scene should reset encounter state")
 	check(not arena.enemy_motion_frozen and not arena.enemy_attacks_disabled, "Restart should reset both dev toggles")
 	# Exercise actual engine movement, collisions, telegraphs, damage, and defeat.
