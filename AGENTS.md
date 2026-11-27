@@ -1,0 +1,57 @@
+# Project
+
+A Godot 2D game-jam project for the theme **NPC**: a tactical action
+roguelike built around body swapping and inherited weapons.
+
+## Proposed design baseline
+
+- Use a top-down view. The player controls one body at a time.
+- The player can attack with the current body's weapons. The prototype
+  uses punches only, for both the player and the single enemy type.
+- Bodies retain their health and equipment across swaps. Keep body state
+  separate from the identity controlling it.
+- An enemy below full health is **tainted** and eligible for normal swaps.
+  Swapping does not require line of sight; constrain it by range.
+- Direct attacks can kill enemies. Repeatable self-damage costs 4 HP per
+  use and enables a longer swap window and extended swap range.
+- During that self-damage window, full-health enemies can also be targeted,
+  at a cost of half their health on possession.
+- An enemy hit on the player opens a brief normal swap window. Self-damage
+  opens a longer window; only lethal damage starts a fatal countdown.
+- Swapping exchanges occupants: the target enemy controls the vacated body.
+  Fatal countdowns remain with bodies. A full-health emergency target enters
+  player control at 50% of its maximum health. Each window permits one swap.
+- Clear a room by eliminating hostile occupants; the final occupied body
+  becomes the player's body for the next room.
+- No slow motion in the core prototype. Later slow motion belongs to the
+  swap animation, not movement-driven simulation speed.
+- Treat these as initial recommendations; explicit user decisions override them.
+
+## Scope and phases
+
+1. **Core prototype:** one handcrafted arena, movement, one enemy type,
+   punches, body wounds and swapping, readable targeting, death/restart,
+   and a room-clear condition. Placeholder art is sufficient.
+2. **Jam build:** a short replayable sequence of handcrafted rooms, a few
+   enemy patterns and upgrades, basic sound, onboarding, and an ending.
+3. **Combat expansion:** parries, alternative swap resources, and a boss
+   with clearly signaled swap windows. Add and evaluate one system at a time.
+4. **Narrative and polish:** expand the NPC perspective and consequences
+   of displaced harm; improve presentation and accessibility.
+
+## Implementation
+
+- Use Godot 4 and typed GDScript unless the user chooses otherwise.
+- Prefer small scenes and scripts with one clear responsibility. Use signals
+  for cross-scene events; avoid speculative frameworks and unnecessary autoloads.
+- Keep body health/wounds separate from player control and enemy behavior.
+- Centralize simulation-speed control. Use delta-based timers consistently;
+  document any timer intentionally measured in real time.
+- Use a minimal palette, with shapes and animation reinforcing important cues.
+- Present self-injury abstractly and non-graphically. Narrative consequences
+  should acknowledge the NPCs affected by the mechanic.
+- Work on the current phase only. Do not add later-phase features implicitly.
+- Dev controls: L toggles enemy movement; K toggles enemy attacks independently.
+  Keep player movement, attacks, and swapping usable with either toggle active.
+- After gameplay changes, check the affected loop in Godot when available;
+  report what was verified and any checks that could not be run.

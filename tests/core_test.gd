@@ -1,0 +1,172 @@
+extends SceneTree
+
+var failures: int = 0
+var checks: int = 0
+var arena: Node2D
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(condition: bool, description: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		push_error(description)
+
+func fresh_arena() -> void:
+	if is_instance_valid(arena):
+		arena.queue_free()
+		await process_frame
+	arena = load("res://scenes/arena.tscn").instantiate()
+	root.add_child(arena)
+	arena.set_process(false)
+	for body: ArenaBody in arena.bodies:
+		body.set_physics_process(false)
+	await physics_frame
+
+func press_key(key: int) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	arena._unhandled_input(event)
+
+func run() -> void:
+	await fresh_arena()
+	var old: ArenaBody = arena.player
+	var target: ArenaBody = arena.bodies[1]
+	old.position = Vector2(200, 300)
+	target.position = Vector2(250, 300)
+	old.facing = Vector2.RIGHT
+	await physics_frame
+	old.punch()
+	check(target.health == 66.0, "Player punch should damage and taint an enemy")
+	check(not arena.can_swap(target), "Taint alone must not open a swap window")
+	old.take_damage(20.0, target)
+	check(arena.can_swap(target), "Enemy damage should open the normal window")
+	check(not arena.can_swap(arena.bodies[2]), "Healthy enemies must be ineligible for ordinary swaps")
+	arena._process(arena.normal_window + 0.01)
+	check(not arena.can_swap(target), "Expired windows must reject swaps")
+	old.position = Vector2(784, 464)
+	target.position = Vector2(784, 528)
+	old.facing = Vector2.DOWN
+	old.cooldown = 0.0
+	await physics_frame
+	old.punch()
+	check(target.health == 66.0, "Punches must not penetrate walls even inside melee range")
+	check(not arena.find_route(Vector2(416, 352), Vector2(544, 352)).is_empty(), "Enemies should find a route around the central pillar")
+	check(not arena.find_route(Vector2(192, 384), Vector2(55, 384)).is_empty(), "Navigation should handle a player standing near the boundary")
+
+	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	old.position = Vector2(416, 352)
+	target.position = Vector2(544, 352)
+	target.health = 66.0
+	old.facing = Vector2.RIGHT
+	await physics_frame
+	check(not arena.has_clear_strike(old, target), "Test arrangement must have a wall between bodies")
+	old.take_damage(20.0, target)
+	check(arena.swap_to(target), "Swaps should work through walls")
+	check(arena.player == target and target.player_controlled and not old.player_controlled, "Occupants should exchange control")
+	check(old.health == 80.0 and target.health == 66.0, "Health must stay with each body")
+	check(old.position == Vector2(416, 352) and target.position == Vector2(544, 352), "Bodies must not teleport")
+	check(not arena.swap_to(old), "A successful swap must consume the window")
+	check(arena.inflict_self_damage() and arena.swap_to(old), "An emergency window should also accept a tainted body")
+	check(old.health == 80.0, "Tainted emergency targets must retain their health without the healthy-body penalty")
+
+	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	old.position = Vector2(192, 384)
+	target.position = Vector2(540, 384)
+	check(arena.inflict_self_damage(), "Self-damage should open an emergency window")
+	check(old.health == 96.0 and old.fatal_left < 0.0, "Nonlethal self-damage should cost 4 HP without a fatal countdown")
+	check(arena.inflict_self_damage() and old.health == 92.0, "Self-damage should be repeatable and subtract another 4 HP")
+	old.take_damage(0.5, target)
+	check(arena.emergency and arena.swap_left == arena.emergency_window, "Enemy hits must preserve the emergency window")
+	check(arena.can_swap(target), "Emergency swaps should reach healthy targets beyond ordinary range")
+	target.position = Vector2(1000, 384)
+	check(not arena.can_swap(target), "Emergency swaps must still respect range")
+	target.position = Vector2(540, 384)
+	check(arena.swap_to(target), "Emergency swap should succeed")
+	check(target.health == 50.0, "A healthy emergency target should enter at 50 percent health")
+	check(target.fatal_left < 0.0 and old.fatal_left < 0.0, "Nonlethal self-damage should not create a fatal countdown in either body")
+	old._physics_process(arena.emergency_window + 0.01)
+	check(old.alive and target.alive and not arena.finished, "A nonlethally wounded abandoned body must remain alive")
+
+	await fresh_arena()
+	old = arena.player
+	check(arena.inflict_self_damage(), "A fresh run should permit self-damage")
+	old._physics_process(arena.emergency_window + 0.01)
+	check(old.alive and not arena.finished, "Nonlethal self-damage should not force an escape")
+	old.health = 4.0
+	check(arena.inflict_self_damage() and old.health == 0.0 and old.fatal_left == arena.emergency_window, "Lethal self-damage should grant the extended last-chance window")
+	check(not arena.inflict_self_damage(), "Self-damage must not refresh a fatal countdown")
+	old._physics_process(arena.emergency_window + 0.01)
+	check(arena.finished and not old.alive, "Failing to escape lethal self-damage should end the run")
+
+	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	old.position = Vector2(200, 300)
+	target.position = Vector2(250, 300)
+	await physics_frame
+	press_key(KEY_L)
+	press_key(KEY_K)
+	check(arena.enemy_motion_frozen and arena.enemy_attacks_disabled, "L and K must independently activate dev toggles")
+	var original_position: Vector2 = target.position
+	target._physics_process(1.0 / 60.0)
+	check(target.position == original_position, "L must freeze enemy movement")
+	target.facing = Vector2.LEFT
+	target.punch()
+	check(old.health == 100.0 and target.windup_left == 0.0, "K must block enemy punches and windups")
+	Input.action_press("move_down")
+	old._physics_process(1.0 / 60.0)
+	Input.action_release("move_down")
+	check(old.position.y > 300.0, "Player movement must remain active while dev toggles are enabled")
+	old.facing = old.position.direction_to(target.position)
+	old.punch()
+	check(target.health == 66.0, "Player punches must remain active while dev toggles are enabled")
+	press_key(KEY_K)
+	target.update_enemy(0.01)
+	check(target.windup_left > 0.0, "Frozen enemies must still be able to start attacks when K is off")
+	press_key(KEY_K)
+	check(target.windup_left == 0.0, "K must cancel an attack already winding up")
+	press_key(KEY_L)
+	target.position = Vector2(350, 300)
+	target.update_enemy(0.01)
+	check(target.velocity.length() > 0.0, "Enemies must still move when only attacks are disabled")
+	press_key(KEY_L)
+	check(arena.inflict_self_damage() and arena.swap_to(target), "Swapping must remain available with both dev toggles active")
+	check(arena.player == target and arena.enemy_motion_frozen and arena.enemy_attacks_disabled, "Dev toggles must persist across body swaps")
+
+	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	target.position = old.position + Vector2(50, 0)
+	target.health = 66.0
+	old.take_damage(100.0, target)
+	check(old.alive and old.fatal_left > 0.0, "Lethal enemy hits should grant a last-chance window")
+	check(arena.swap_to(target) and not old.alive, "Escaping a zero-health body should kill that body immediately")
+	for body: ArenaBody in arena.bodies:
+		if body != arena.player and body.alive:
+			body.take_damage(100.0, arena.player)
+	check(arena.finished and arena.player.alive and arena.hostile_count() == 0, "Eliminating every hostile should clear the room")
+	check(not arena.inflict_self_damage(), "Completed rounds must reject new actions")
+	await fresh_arena()
+	check(not arena.finished and arena.hostile_count() == 4 and arena.player.health == 100.0, "A new scene should reset encounter state")
+	check(not arena.enemy_motion_frozen and not arena.enemy_attacks_disabled, "Restart should reset both dev toggles")
+	# Exercise actual engine movement, collisions, telegraphs, damage, and defeat.
+	arena.set_process(true)
+	for body: ArenaBody in arena.bodies:
+		body.set_physics_process(true)
+	Engine.time_scale = 4.0
+	await create_timer(12.0).timeout
+	Engine.time_scale = 1.0
+	check(arena.player.health < 100.0, "Live enemies must navigate to and punch a stationary player")
+	check(arena.finished and not arena.player.alive, "Live enemy combat must eventually cause player defeat")
+
+	print("Core prototype: %d checks, %d failures" % [checks, failures])
+	arena.queue_free()
+	await process_frame
+	quit(1 if failures > 0 else 0)

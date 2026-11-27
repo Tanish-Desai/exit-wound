@@ -1,0 +1,233 @@
+extends Node2D
+
+@export var normal_window: float = 1.1
+@export var emergency_window: float = 3.0
+@export var normal_range: float = 230.0
+@export var emergency_range: float = 430.0
+@export_range(1.0, 100.0, 1.0) var self_damage_amount: float = 4.0
+
+var bodies: Array[ArenaBody] = []
+var player: ArenaBody
+var selected: ArenaBody
+var swap_left: float = 0.0
+var emergency: bool = false
+var finished: bool = false
+var enemy_motion_frozen: bool = false
+var enemy_attacks_disabled: bool = false
+var wall_rects: Array[Rect2] = []
+var grid := AStarGrid2D.new()
+var swap_flash: float = 0.0
+var swap_from: Vector2
+var swap_end: Vector2
+
+func _ready() -> void:
+	setup_input()
+	for child: Node in $Bodies.get_children():
+		var body := child as ArenaBody
+		bodies.append(body)
+		body.arena = self
+		body.damaged.connect(_on_body_damaged)
+		body.died.connect(_on_body_died)
+		if body.player_controlled:
+			player = body
+	for node: Node in $Walls.get_children():
+		var collider := node as CollisionShape2D
+		var shape := collider.shape as RectangleShape2D
+		wall_rects.append(Rect2(collider.position - shape.size / 2.0, shape.size))
+	grid.region = Rect2i(0, 0, 36, 24)
+	grid.cell_size = Vector2(32, 32)
+	grid.offset = Vector2(16, 16)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for x: int in range(36):
+		for y: int in range(24):
+			var point := Vector2(x * 32 + 16, y * 32 + 16)
+			var blocked: bool = not Rect2(48, 144, 1056, 512).has_point(point)
+			for wall: Rect2 in wall_rects:
+				if wall.grow(16.0).has_point(point):
+					blocked = true
+			grid.set_point_solid(Vector2i(x, y), blocked)
+
+func setup_input() -> void:
+	var keys: Dictionary = {
+		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
+		"punch": [KEY_SPACE], "swap": [KEY_E], "self_damage": [KEY_Q], "restart": [KEY_R],
+		"toggle_enemy_motion": [KEY_L], "toggle_enemy_attacks": [KEY_K]
+	}
+	for action: String in keys:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+			for key: int in keys[action]:
+				var event := InputEventKey.new()
+				event.physical_keycode = key
+				InputMap.action_add_event(action, event)
+	for action: String in ["punch", "swap"]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT if action == "punch" else MOUSE_BUTTON_RIGHT
+		if not InputMap.action_has_event(action, event):
+			InputMap.action_add_event(action, event)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("restart"):
+		get_tree().reload_current_scene()
+	if finished:
+		return
+	if event.is_action_pressed("toggle_enemy_motion"):
+		enemy_motion_frozen = not enemy_motion_frozen
+	if event.is_action_pressed("toggle_enemy_attacks"):
+		enemy_attacks_disabled = not enemy_attacks_disabled
+		if enemy_attacks_disabled:
+			for body: ArenaBody in bodies:
+				if not body.player_controlled:
+					body.windup_left = 0.0
+					body.punch_flash = 0.0
+	if event.is_action_pressed("self_damage"):
+		inflict_self_damage()
+	if event.is_action_pressed("swap"):
+		select_target()
+		swap_to(selected)
+
+func _process(delta: float) -> void:
+	if not finished:
+		swap_left = maxf(0.0, swap_left - delta)
+		swap_flash = maxf(0.0, swap_flash - delta)
+		select_target()
+	update_hud()
+	queue_redraw()
+
+func inflict_self_damage() -> bool:
+	if finished or not player.alive or player.fatal_left >= 0.0:
+		return false
+	player.take_damage(self_damage_amount, null)
+	if player.health <= 0.0:
+		player.fatal_left = emergency_window
+	emergency = true
+	swap_left = emergency_window
+	return true
+
+func _on_body_damaged(body: ArenaBody, attacker: ArenaBody) -> void:
+	if body == player and attacker != null and not finished:
+		# Enemy hits cannot shorten or downgrade an existing emergency window.
+		if swap_left <= 0.0 or not emergency:
+			emergency = false
+			swap_left = normal_window
+
+func can_swap(target: ArenaBody) -> bool:
+	if finished or swap_left <= 0.0 or not is_instance_valid(target):
+		return false
+	if target == player or not target.alive or target.health <= 0.0:
+		return false
+	var reach: float = emergency_range if emergency else normal_range
+	return player.global_position.distance_to(target.global_position) <= reach and (emergency or target.health < target.max_health)
+
+func swap_to(target: ArenaBody) -> bool:
+	if not can_swap(target):
+		return false
+	var old_body: ArenaBody = player
+	if target.health >= target.max_health:
+		target.health = target.max_health * 0.5
+	old_body.set_controlled(false)
+	target.set_controlled(true)
+	player = target
+	# A zero-health vacated body expires immediately; positive-health wounds persist.
+	if old_body.health <= 0.0:
+		old_body.die()
+	swap_from = old_body.global_position
+	swap_end = target.global_position
+	swap_flash = 0.18
+	swap_left = 0.0
+	emergency = false
+	selected = null
+	return true
+
+func select_target() -> void:
+	selected = null
+	var nearest: float = INF
+	for body: ArenaBody in bodies:
+		if not can_swap(body):
+			continue
+		var distance: float = body.global_position.distance_squared_to(get_global_mouse_position())
+		if distance < nearest:
+			nearest = distance
+			selected = body
+
+func has_clear_strike(source: ArenaBody, target: ArenaBody) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(source.global_position, target.global_position, 1)
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func find_route(start: Vector2, finish: Vector2) -> PackedVector2Array:
+	var from_cell: Vector2i = nearest_walkable(start)
+	var to_cell: Vector2i = nearest_walkable(finish)
+	if from_cell.x < 0 or to_cell.x < 0:
+		return PackedVector2Array()
+	var path: PackedVector2Array = grid.get_point_path(from_cell, to_cell)
+	if path.size() > 1:
+		path.remove_at(0)
+	elif from_cell == to_cell:
+		return PackedVector2Array([finish])
+	return path
+
+func nearest_walkable(point: Vector2) -> Vector2i:
+	var cell := Vector2i((point / 32.0).floor())
+	var best := Vector2i(-1, -1)
+	var distance: float = INF
+	for x: int in range(cell.x - 2, cell.x + 3):
+		for y: int in range(cell.y - 2, cell.y + 3):
+			var candidate := Vector2i(x, y)
+			if not grid.is_in_boundsv(candidate) or grid.is_point_solid(candidate):
+				continue
+			var candidate_distance: float = point.distance_squared_to(grid.get_point_position(candidate))
+			if candidate_distance < distance:
+				distance = candidate_distance
+				best = candidate
+	return best
+
+func _on_body_died(body: ArenaBody) -> void:
+	if body == player:
+		finished = true
+		$HUD/Outcome.text = "NO BODY LEFT\nPress R to restart"
+	elif hostile_count() == 0:
+		finished = true
+		$HUD/Outcome.text = "ROOM CLEARED\nPress R to play again"
+
+func hostile_count() -> int:
+	var count: int = 0
+	for body: ArenaBody in bodies:
+		if body.alive and body != player:
+			count += 1
+	return count
+
+func update_hud() -> void:
+	$HUD/Status.text = "BODY %d / %d HP     HOSTILES %d" % [ceili(player.health), ceili(player.max_health), hostile_count()]
+	$HUD/DevStatus.text = "DEV:  L — enemy movement: %s     K — enemy attacks: %s" % ["FROZEN" if enemy_motion_frozen else "ON", "OFF" if enemy_attacks_disabled else "ON"]
+	if finished:
+		$HUD/Hint.text = "Run complete."
+	elif swap_left > 0.0:
+		var mode: String = "EMERGENCY" if emergency else "TAINTED ONLY"
+		$HUD/Hint.text = "SWAP OPEN %.1fs / %s / range %d — aim toward a ringed body, RMB or E" % [swap_left, mode, emergency_range if emergency else normal_range]
+	else:
+		$HUD/Hint.text = "SWAP CLOSED — punch to taint; take a hit to open a window, or press Q for an emergency escape."
+
+func _draw() -> void:
+	draw_rect(Rect2(40, 136, 1072, 520), Color("101d26"))
+	for x: int in range(48, 1112, 32):
+		draw_line(Vector2(x, 136), Vector2(x, 656), Color("182832"))
+	for y: int in range(144, 656, 32):
+		draw_line(Vector2(40, y), Vector2(1112, y), Color("182832"))
+	for rect: Rect2 in wall_rects:
+		draw_rect(rect, Color("334650"))
+		draw_rect(rect, Color("52616a"), false, 1.0)
+	if not is_instance_valid(player) or finished:
+		return
+	if swap_left > 0.0:
+		var reach: float = emergency_range if emergency else normal_range
+		draw_arc(player.position, reach, 0.0, TAU, 96, Color(0.44, 0.94, 0.82, 0.22), 2.0)
+		for body: ArenaBody in bodies:
+			if can_swap(body):
+				draw_arc(body.position, 30.0, 0.0, TAU, 32, Color("70efd0"), 2.0)
+	if is_instance_valid(selected):
+		draw_line(player.position, selected.position, Color(0.44, 0.94, 0.82, 0.45), 2.0)
+		draw_arc(selected.position, 35.0, 0.0, TAU, 32, Color.WHITE, 3.0)
+	if swap_flash > 0.0:
+		draw_line(swap_from, swap_end, Color("70efd0"), 5.0 * swap_flash / 0.18)
