@@ -322,6 +322,26 @@ func run() -> void:
 	check(not arena.emergency and arena.swap_to(gunner), "A normal damage window should allow swapping into a full-health gunner")
 	check(arena.player == gunner and gunner.health == 50.0, "A full-health gunner must enter player control at 50 percent health")
 	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	old.position = Vector2(300, 330)
+	target.position = Vector2(300, 300)
+	arena.enemy_motion_frozen = true
+	arena.enemy_attacks_disabled = true
+	check(old.motion_mode == CharacterBody2D.MOTION_MODE_FLOATING and target.platform_floor_layers == 0, "Top-down bodies must not inherit moving-platform velocity")
+	await physics_frame
+	await process_frame
+	old.set_physics_process(true)
+	target.set_physics_process(true)
+	Engine.time_scale = 0.25
+	Input.action_press("move_right")
+	for frame: int in range(20):
+		await physics_frame
+		await process_frame
+	Input.action_release("move_right")
+	check(old.position.x > 305.0, "Player must move during slow-motion contact regression")
+	check(target.position.distance_to(Vector2(300, 300)) < 0.5, "An enemy touching the player must not be carried along with player movement")
+	await fresh_arena()
 	check(Engine.time_scale == 1.0, "Scene exit/restart must not leak slow motion")
 	check(not arena.finished and arena.hostile_count() == 4 and arena.player.health == 100.0, "A new scene should reset encounter state")
 	check(not arena.enemy_motion_frozen and not arena.enemy_attacks_disabled, "Restart should reset both dev toggles")
