@@ -7,7 +7,7 @@ or plugins are required.
 ## Controls
 
 - WASD / arrows: move; mouse: aim.
-- Left mouse / Space: punch (hold to repeat).
+- Left mouse / Space: attack with the body's fists or gun (hold to repeat).
 - Right mouse / E: swap to the eligible body closest to the mouse cursor.
 - Mouse wheel: cycle eligible bodies; the chosen body stays selected even
   when the mouse moves. Right mouse / E confirms that selection.
@@ -26,8 +26,10 @@ window, eligible bodies have mint rings and the selected target has a white ring
 ## Current rules and tuning
 
 Punches damage enemies directly. Enemy hits on the player open a 1.1-second
-window to swap with a tainted enemy within 230 pixels. Swaps ignore walls;
-punches do not. Each window allows one exchange of occupants. Bodies retain
+window to swap with a tainted enemy within 230 pixels.
+Full-health gunners are also eligible during normal windows, entering player
+control at 50% maximum health. Healthy unarmed enemies require an emergency window.
+Swaps ignore walls; punches do not. Each window allows one exchange of occupants. Bodies retain
 their position, health, and fatal countdown.
 
 With eligible targets in an open swap window, the simulation slows to 25%
@@ -54,7 +56,25 @@ expires. Clear all hostile occupants to win; the player-controlled body survives
 
 The 4-HP self-damage cost and lethal-hit grace are prototype tuning choices.
 Damage cost, timing, range, movement speeds, and punch values are exported in the inspector.
-There is no procedural generation, parry, or weapon variety yet.
+There is no procedural generation or parry yet.
+
+## Guns
+
+The player starts unarmed. Two enemies have guns (visible barrels); swapping
+into one gives the player that body's gun, and swapping out leaves it behind.
+The HUD shows the current weapon. Guns have unlimited ammunition for this
+prototype and fire moving bullets at 650 pixels per simulation second, with 500-pixel range and
+25 damage. Walls and the first body stop each shot; enemies do not damage
+one another. Enemy gunners navigate into range and line of sight, then stop
+and telegraph for 0.75 seconds before firing. Their aim continuously tracks
+the player at up to 2 radians per simulation second, including during windup.
+Each bullet travels along the aim at the instant of firing and never homes.
+Sidestep to dodge; bullets also slow during swap slow motion. When controlling
+a gunner, a dotted aiming guide stops at the first wall/body or weapon range. Player firing cooldown is 0.35 seconds; enemy cooldown
+is 1.4 seconds. These values are exported on the body scene.
+
+L freezes gunner movement while allowing shots; K cancels pending shots and
+disables enemy firing. Gunfire follows swap slow motion like melee combat.
 
 ## Scene structure
 

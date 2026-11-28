@@ -6,12 +6,14 @@ extends Node2D
 @export var emergency_range: float = 430.0
 @export_range(1.0, 100.0, 1.0) var self_damage_amount: float = 4.0
 @export_range(0.05, 1.0, 0.05) var swap_time_scale: float = 0.25
+@export_range(0.05, 1.0, 0.05) var slow_transition_seconds: float = 0.3
 
 var bodies: Array[ArenaBody] = []
 var player: ArenaBody
 var selected: ArenaBody
 var wheel_selection: bool = false
 var targeting_slowed: bool = false
+var speed_tween: Tween
 var swap_left: float = 0.0
 var emergency: bool = false
 var finished: bool = false
@@ -90,6 +92,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not body.player_controlled:
 					body.windup_left = 0.0
 					body.punch_flash = 0.0
+					body.shot_flash = 0.0
 	if event.is_action_pressed("self_damage"):
 		inflict_self_damage()
 	if event.is_action_pressed("swap"):
@@ -132,7 +135,7 @@ func can_swap(target: ArenaBody) -> bool:
 	if target == player or not target.alive or target.health <= 0.0:
 		return false
 	var reach: float = emergency_range if emergency else normal_range
-	return player.global_position.distance_to(target.global_position) <= reach and (emergency or target.health < target.max_health)
+	return player.global_position.distance_to(target.global_position) <= reach and (emergency or target.has_gun or target.health < target.max_health)
 
 func swap_to(target: ArenaBody) -> bool:
 	if not can_swap(target):
@@ -195,9 +198,15 @@ func update_targeting_speed() -> void:
 	if should_slow == targeting_slowed:
 		return
 	targeting_slowed = should_slow
-	Engine.time_scale = swap_time_scale if targeting_slowed else 1.0
+	if speed_tween != null and speed_tween.is_valid():
+		speed_tween.kill()
+	# Real-time duration keeps entry and exit equally smooth despite changing delta.
+	speed_tween = create_tween().set_ignore_time_scale(true)
+	speed_tween.tween_property(Engine, "time_scale", swap_time_scale if targeting_slowed else 1.0, slow_transition_seconds).set_trans(Tween.TRANS_LINEAR)
 
 func _exit_tree() -> void:
+	if speed_tween != null and speed_tween.is_valid():
+		speed_tween.kill()
 	Engine.time_scale = 1.0
 
 func has_clear_strike(source: ArenaBody, target: ArenaBody) -> bool:
@@ -249,12 +258,12 @@ func hostile_count() -> int:
 	return count
 
 func update_hud() -> void:
-	$HUD/Status.text = "BODY %d / %d HP     HOSTILES %d" % [ceili(player.health), ceili(player.max_health), hostile_count()]
+	$HUD/Status.text = "BODY %d / %d HP     HOSTILES %d     WEAPON: %s" % [ceili(player.health), ceili(player.max_health), hostile_count(), "GUN" if player.has_gun else "FISTS"]
 	$HUD/DevStatus.text = "DEV:  L — enemy movement: %s     K — enemy attacks: %s" % ["FROZEN" if enemy_motion_frozen else "ON", "OFF" if enemy_attacks_disabled else "ON"]
 	if finished:
 		$HUD/Hint.text = "Run complete."
 	elif swap_left > 0.0:
-		var mode: String = "EMERGENCY" if emergency else "TAINTED ONLY"
+		var mode: String = "EMERGENCY" if emergency else "TAINTED / GUNNERS"
 		var target_text: String = "%s (%d HP)" % [selected.name, ceili(selected.health)] if is_instance_valid(selected) else "no eligible target"
 		$HUD/Hint.text = "SWAP %.1fs / %s — %s — Wheel: choose / RMB or E: swap%s" % [swap_left, mode, target_text, " / SLOW" if targeting_slowed else ""]
 	else:

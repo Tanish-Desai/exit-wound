@@ -14,6 +14,10 @@ config/name="NPC — Borrowed Bodies"
 run/main_scene="res://scenes/arena.tscn"
 config/features=PackedStringArray("4.7")
 
+[autoload]
+
+Music="*res://scripts/music.gd"
+
 [display]
 
 window/size/viewport_height=768

@@ -30,11 +30,25 @@ func press_key(key: int) -> void:
 	event.pressed = true
 	arena._unhandled_input(event)
 
+func settle_speed() -> void:
+	if arena.speed_tween != null and arena.speed_tween.is_valid():
+		arena.speed_tween.custom_step(1.0)
+
 func scroll(button: MouseButton) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
 	event.pressed = true
 	arena._unhandled_input(event)
+
+func resolve_bullets() -> void:
+	for bullet: Node in get_nodes_in_group("bullets"):
+		bullet.set_physics_process(false)
+	await physics_frame
+	await process_frame
+	for bullet: Node in get_nodes_in_group("bullets"):
+		if not bullet.is_queued_for_deletion():
+			bullet._physics_process(1.0)
+	await process_frame
 
 func run() -> void:
 	await fresh_arena()
@@ -50,9 +64,13 @@ func run() -> void:
 	old.take_damage(20.0, target)
 	check(arena.can_swap(target), "Enemy damage should open the normal window")
 	check(not arena.inflict_self_damage() and old.health == 80.0 and not arena.emergency, "Normal swap windows must also block self-damage and emergency upgrades")
-	check(not arena.can_swap(arena.bodies[2]), "Healthy enemies must be ineligible for ordinary swaps")
+	var healthy_gunner: ArenaBody = arena.bodies[2]
+	healthy_gunner.position = Vector2(350, 300)
+	check(arena.can_swap(healthy_gunner), "Healthy gunners must be eligible during ordinary swap windows")
+	check(not arena.can_swap(arena.bodies[3]), "Healthy unarmed enemies must remain ineligible for ordinary swaps")
 	arena._process(arena.normal_window + 0.01)
 	check(not arena.can_swap(target), "Expired windows must reject swaps")
+	check(not arena.can_swap(healthy_gunner), "Healthy gunners must still require an open swap window")
 	old.position = Vector2(784, 464)
 	target.position = Vector2(784, 528)
 	old.facing = Vector2.DOWN
@@ -175,6 +193,10 @@ func run() -> void:
 	other.health = 66.0
 	await physics_frame
 	old.take_damage(20.0, target)
+	check(Engine.time_scale == 1.0, "Slow motion must not snap on entry")
+	arena.speed_tween.custom_step(arena.slow_transition_seconds * 0.5)
+	check(is_equal_approx(Engine.time_scale, 0.625), "Entry ramp should have a linear midpoint")
+	settle_speed()
 	check(is_equal_approx(Engine.time_scale, 0.25), "An eligible swap window should slow simulation")
 	check(arena.eligible_targets().has(target), "Wheel targets must include bodies hidden behind walls")
 	arena.selected = target
@@ -189,9 +211,14 @@ func run() -> void:
 	check(arena.selected == other, "Automatic cursor selection must preserve a wheel choice")
 	press_key(KEY_E)
 	check(arena.player == other, "Confirmation must swap into the wheel-selected body")
+	check(is_equal_approx(Engine.time_scale, 0.25), "Slow motion must not snap on exit")
+	arena.speed_tween.custom_step(arena.slow_transition_seconds * 0.5)
+	check(is_equal_approx(Engine.time_scale, 0.625), "Exit ramp should have a linear midpoint")
+	settle_speed()
 	check(Engine.time_scale == 1.0 and not arena.wheel_selection, "Swapping must restore speed and clear the selection lock")
 	arena.inflict_self_damage()
 	arena._process(arena.emergency_window + 0.01)
+	settle_speed()
 	check(Engine.time_scale == 1.0 and arena.selected == null, "Window expiry should restore speed and clear selection")
 	arena.inflict_self_damage()
 	arena.selected = target
@@ -203,10 +230,97 @@ func run() -> void:
 		if body != arena.player:
 			body.position = Vector2(2000, 2000)
 	arena.update_targeting_speed()
+	settle_speed()
 	check(Engine.time_scale == 1.0, "Having no eligible targets must restore normal speed")
 	target.position = arena.player.position + Vector2(50, 0)
 	arena.update_targeting_speed()
+	settle_speed()
 	check(Engine.time_scale == arena.swap_time_scale, "Reentering range should restore targeting slow motion")
+
+	await fresh_arena()
+	old = arena.player
+	var gunner: ArenaBody = arena.bodies[2]
+	var blocker: ArenaBody = arena.bodies[1]
+	check(not old.has_gun and gunner.has_gun and arena.bodies[4].has_gun, "Starting body should have fists and two enemies should carry guns")
+	old.position = Vector2(400, 300)
+	gunner.position = Vector2(200, 300)
+	gunner.facing = Vector2.RIGHT
+	blocker.position = Vector2(960, 600)
+	await physics_frame
+	old.position = Vector2(200, 500)
+	gunner.windup_left = 0.5
+	gunner.update_enemy(0.1)
+	check(is_equal_approx(gunner.facing.angle(), 0.2), "Gunner aim should track at limited angular speed during windup")
+	gunner.update_enemy(0.1)
+	check(is_equal_approx(gunner.facing.angle(), 0.4), "Gunner aim must continue turning during windup")
+	old.position = Vector2(400, 300)
+	gunner.facing = Vector2.RIGHT
+	gunner.windup_left = 0.0
+	await physics_frame
+	gunner.attack()
+	check(old.health == 100.0, "Shots must travel before inflicting damage")
+	var projectile: Node2D = get_nodes_in_group("bullets")[0]
+	projectile.set_physics_process(false)
+	var start: Vector2 = projectile.position
+	projectile._physics_process(0.1 * 0.25)
+	check(is_equal_approx(projectile.position.distance_to(start), gunner.bullet_speed * 0.025), "Bullet displacement must follow scaled simulation delta")
+	check(projectile.direction == Vector2.RIGHT, "Bullet must retain the firing direction")
+	await resolve_bullets()
+	check(old.health == 75.0 and arena.swap_left > 0.0, "Enemy gunfire should damage the player and open a swap window")
+	gunner.attack()
+	await resolve_bullets()
+	check(old.health == 75.0, "Gun cooldown should prevent repeated shots")
+	gunner.cooldown = 0.0
+	press_key(KEY_K)
+	gunner.attack()
+	await resolve_bullets()
+	check(old.health == 75.0 and gunner.cooldown == 0.0, "K must disable enemy gunfire")
+	press_key(KEY_K)
+	blocker.position = Vector2(300, 300)
+	await physics_frame
+	gunner.attack()
+	await resolve_bullets()
+	check(old.health == 75.0 and blocker.health == 100.0, "Friendly bodies must block bullets without friendly fire")
+	blocker.position = Vector2(960, 600)
+	gunner.position = Vector2(416, 352)
+	old.position = Vector2(544, 352)
+	gunner.cooldown = 0.0
+	await physics_frame
+	gunner.update_aim_guide()
+	check(gunner.aim_end.x < old.position.x, "Aim guide must stop at the intervening wall")
+	gunner.attack()
+	await resolve_bullets()
+	check(old.health == 75.0, "Walls must stop bullets even though swaps ignore them")
+	gunner.position = Vector2(200, 300)
+	old.position = Vector2(750, 300)
+	gunner.cooldown = 0.0
+	await physics_frame
+	gunner.attack()
+	await resolve_bullets()
+	check(old.health == 75.0, "Gunfire must respect weapon range")
+	old.position = Vector2(400, 300)
+	gunner.cooldown = 0.0
+	press_key(KEY_L)
+	await physics_frame
+	gunner.update_enemy(0.01)
+	check(gunner.windup_left == gunner.gun_windup, "Frozen gunners should still telegraph attacks")
+	press_key(KEY_K)
+	check(gunner.windup_left == 0.0, "K should cancel a pending gunshot")
+	arena._process(arena.normal_window + 0.01)
+	check(arena.inflict_self_damage() and arena.swap_to(gunner), "Player should be able to possess a healthy gunner during an emergency window")
+	check(arena.player.has_gun and not old.has_gun, "Weapons must stay with bodies when occupants swap")
+	gunner.cooldown = 0.0
+	gunner.facing = Vector2.RIGHT
+	gunner.attack()
+	await resolve_bullets()
+	check(old.health == 46.0, "An inherited gun must fire for the player even with enemy attacks disabled")
+	await fresh_arena()
+	old = arena.player
+	gunner = arena.bodies[2]
+	gunner.position = old.position + Vector2(100, 0)
+	old.take_damage(20.0, gunner)
+	check(not arena.emergency and arena.swap_to(gunner), "A normal damage window should allow swapping into a full-health gunner")
+	check(arena.player == gunner and gunner.health == 50.0, "A full-health gunner must enter player control at 50 percent health")
 	await fresh_arena()
 	check(Engine.time_scale == 1.0, "Scene exit/restart must not leak slow motion")
 	check(not arena.finished and arena.hostile_count() == 4 and arena.player.health == 100.0, "A new scene should reset encounter state")

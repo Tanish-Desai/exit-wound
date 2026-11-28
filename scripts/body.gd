@@ -1,6 +1,8 @@
 class_name ArenaBody
 extends CharacterBody2D
 
+const BULLET_SCRIPT = preload("res://scripts/bullet.gd")
+
 signal damaged(body: ArenaBody, attacker: ArenaBody)
 signal died(body: ArenaBody)
 
@@ -12,6 +14,14 @@ signal died(body: ArenaBody)
 @export var player_damage: float = 34.0
 @export var enemy_damage: float = 20.0
 @export var enemy_windup: float = 0.42
+@export var has_gun: bool = false
+@export var gun_damage: float = 25.0
+@export var gun_range: float = 500.0
+@export var gun_windup: float = 0.75
+@export var gun_enemy_cooldown: float = 1.4
+@export var gun_player_cooldown: float = 0.35
+@export var gun_turn_speed: float = 2.0 # Radians per simulation second.
+@export var bullet_speed: float = 650.0
 
 var health: float = 100.0
 var alive: bool = true
@@ -22,6 +32,8 @@ var cooldown: float = 0.0
 var windup_left: float = 0.0
 var flash_left: float = 0.0
 var punch_flash: float = 0.0
+var shot_flash: float = 0.0
+var aim_end: Vector2
 var path_left: float = 0.0
 var route: PackedVector2Array = PackedVector2Array()
 var arena: Node2D
@@ -34,6 +46,7 @@ func _physics_process(delta: float) -> void:
 		return
 	flash_left = maxf(0.0, flash_left - delta)
 	punch_flash = maxf(0.0, punch_flash - delta)
+	shot_flash = maxf(0.0, shot_flash - delta)
 	cooldown = maxf(0.0, cooldown - delta)
 	if fatal_left >= 0.0:
 		fatal_left -= delta
@@ -44,10 +57,12 @@ func _physics_process(delta: float) -> void:
 		facing = global_position.direction_to(get_global_mouse_position())
 		velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * player_speed
 		if Input.is_action_pressed("punch") and cooldown <= 0.0:
-			punch()
+			attack()
 	else:
 		update_enemy(delta)
 	move_and_slide()
+	if has_gun:
+		update_aim_guide()
 	queue_redraw()
 
 func update_enemy(delta: float) -> void:
@@ -55,17 +70,22 @@ func update_enemy(delta: float) -> void:
 	var target: ArenaBody = arena.player
 	if not is_instance_valid(target) or not target.alive:
 		return
+	var desired: Vector2 = global_position.direction_to(target.global_position)
+	if has_gun:
+		facing = Vector2.from_angle(rotate_toward(facing.angle(), desired.angle(), gun_turn_speed * delta))
 	if arena.enemy_attacks_disabled:
 		windup_left = 0.0
 	if windup_left > 0.0:
 		windup_left -= delta
 		if windup_left <= 0.0:
-			punch()
+			attack()
 		return
-	facing = global_position.direction_to(target.global_position)
-	if not arena.enemy_attacks_disabled and global_position.distance_to(target.global_position) < punch_range - 8.0 and arena.has_clear_strike(self, target):
+	if not has_gun:
+		facing = desired
+	var attack_range: float = gun_range if has_gun else punch_range - 8.0
+	if not arena.enemy_attacks_disabled and global_position.distance_to(target.global_position) < attack_range and arena.has_clear_strike(self, target):
 		if cooldown <= 0.0:
-			windup_left = enemy_windup
+			windup_left = gun_windup if has_gun else enemy_windup
 		return
 	if arena.enemy_motion_frozen:
 		return
@@ -77,6 +97,40 @@ func update_enemy(delta: float) -> void:
 		route.remove_at(0)
 	if not route.is_empty():
 		velocity = global_position.direction_to(route[0]) * enemy_speed
+
+func attack() -> void:
+	if has_gun:
+		shoot()
+	else:
+		punch()
+
+func gun_trace() -> Dictionary:
+	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + facing * gun_range, 3, [get_rid()])
+	return get_world_2d().direct_space_state.intersect_ray(query)
+
+func update_aim_guide() -> void:
+	var hit: Dictionary = gun_trace()
+	aim_end = hit.get("position", global_position + facing * gun_range)
+
+func shoot() -> void:
+	if not alive or not has_gun or cooldown > 0.0 or arena.finished:
+		return
+	if not player_controlled and arena.enemy_attacks_disabled:
+		return
+	cooldown = gun_player_cooldown if player_controlled else gun_enemy_cooldown
+	shot_flash = 0.12
+	var bullet = BULLET_SCRIPT.new()
+	bullet.shooter = self
+	bullet.arena = arena
+	bullet.direction = facing.normalized()
+	bullet.speed = bullet_speed
+	bullet.remaining = gun_range
+	bullet.damage = gun_damage
+	bullet.player_shot = player_controlled
+	arena.add_child(bullet)
+	bullet.global_position = global_position
+	bullet.add_to_group("bullets")
+	queue_redraw()
 
 func punch() -> void:
 	if not alive or cooldown > 0.0:
@@ -139,10 +193,21 @@ func _draw() -> void:
 		tint = Color.WHITE
 	draw_circle(Vector2.ZERO, 15.0, tint)
 	draw_line(facing * 9.0, facing * 23.0, Color("14232b"), 5.0)
+	if has_gun:
+		draw_line(facing * 12.0, facing * 34.0, tint, 7.0)
+		draw_line(facing * 15.0, facing * 31.0, Color("14232b"), 3.0)
+	if shot_flash > 0.0:
+		draw_circle(facing * 34.0, 5.0, Color("efac70"))
+	if has_gun and player_controlled:
+		var guide: Vector2 = to_local(aim_end)
+		for distance: int in range(38, int(guide.length()), 12):
+			draw_circle(guide.normalized() * distance, 1.5, Color(0.44, 0.94, 0.82, 0.7))
 	if player_controlled:
 		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 32, tint, 2.0)
 	if windup_left > 0.0:
 		draw_arc(Vector2.ZERO, 27.0, facing.angle() - 0.9, facing.angle() + 0.9, 16, Color("efac70"), 4.0)
+		if has_gun:
+			draw_line(Vector2.ZERO, to_local(aim_end), Color(0.94, 0.67, 0.44, 0.45), 1.0)
 	if punch_flash > 0.0:
 		draw_arc(Vector2.ZERO, punch_range - 8.0, facing.angle() - 0.8, facing.angle() + 0.8, 16, tint, 4.0)
 	draw_rect(Rect2(-20, -32, 40, 4), Color("293943"))

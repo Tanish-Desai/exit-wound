@@ -6,12 +6,18 @@ roguelike built around body swapping and inherited weapons.
 ## Proposed design baseline
 
 - Use a top-down view. The player controls one body at a time.
-- The player can attack with the current body's weapons. The prototype
-  uses punches only, for both the player and the single enemy type.
+- The player starts with fists. Some enemies carry guns; swapping inherits
+  the new body's weapon. Guns and fists stay with bodies, not occupants.
+- Gunners continuously track at a limited angular speed. Fire moving bullets
+  along the current aim; bullets follow simulation slow motion. Player gunners
+  have a dotted aim guide clipped by the first wall/body or weapon range.
 - Bodies retain their health and equipment across swaps. Keep body state
   separate from the identity controlling it.
 - An enemy below full health is **tainted** and eligible for normal swaps.
   Swapping does not require line of sight; constrain it by range.
+- Full-health gunners are also eligible during normal swap windows, at the
+  same 50% health penalty as healthy emergency targets. Healthy unarmed
+  enemies still require an emergency window.
 - Direct attacks can kill enemies. Repeatable self-damage costs 4 HP per
   use and enables a longer swap window and extended swap range.
 - During that self-damage window, full-health enemies can also be targeted,
@@ -34,7 +40,7 @@ roguelike built around body swapping and inherited weapons.
 ## Scope and phases
 
 1. **Core prototype:** one handcrafted arena, movement, one enemy type,
-   punches, body wounds and swapping, readable targeting, death/restart,
+   punches and guns, body wounds and swapping, readable targeting, death/restart,
    and a room-clear condition. Placeholder art is sufficient.
 2. **Jam build:** a short replayable sequence of handcrafted rooms, a few
    enemy patterns and upgrades, basic sound, onboarding, and an ending.

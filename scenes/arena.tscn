@@ -51,10 +51,12 @@ player_controlled = true
 position = Vector2(352, 256)
 [node name="EnemyB" parent="Bodies" instance=ExtResource("2")]
 position = Vector2(624, 384)
+has_gun = true
 [node name="EnemyC" parent="Bodies" instance=ExtResource("2")]
 position = Vector2(960, 224)
 [node name="EnemyD" parent="Bodies" instance=ExtResource("2")]
 position = Vector2(960, 576)
+has_gun = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
 [node name="Title" type="Label" parent="HUD"]
@@ -75,7 +77,7 @@ theme_override_font_sizes/font_size = 16
 offset_left = 32.0
 offset_top = 692.0
 theme_override_font_sizes/font_size = 16
-text = "WASD / arrows  MOVE     Mouse  AIM     LMB / Space  PUNCH     RMB / E  SWAP     Q  SELF-DAMAGE     R  RESTART\nHurt enemies are TAINTED. Enemy hits open a swap window. Q costs 4 HP and gives more time/range."
+text = "WASD / arrows  MOVE     Mouse  AIM     LMB / Space  ATTACK     RMB / E  SWAP     Q  SELF-DAMAGE     R  RESTART\nSwap to inherit a gun. Wheel chooses targets. Q costs 4 HP and gives more swap time/range."
 [node name="DevStatus" type="Label" parent="HUD"]
 offset_left = 32.0
 offset_top = 744.0
