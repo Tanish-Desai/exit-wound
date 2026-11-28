@@ -1,5 +1,20 @@
 # NPC / Borrowed Bodies
 
+## v0 prototype — Windows export
+
+The first Windows x86_64 prototype export is configured in
+`export_presets.cfg` using the **Windows Desktop** preset. The game package
+is embedded in the executable. Launch `exports/NPC — Borrowed Bodies.exe`;
+the adjacent `.console.exe` launcher is available for diagnostic output.
+Generated builds in `exports/` are local artifacts and are excluded from Git.
+Windows gameplay validation must be performed on Windows.
+
+To rebuild with the matching Godot export templates installed:
+
+```sh
+godot --headless --path . --export-release "Windows Desktop" "exports/NPC — Borrowed Bodies.exe"
+```
+
 Godot 4 prototype with three handcrafted levels. Open `project.godot` and press F6 on the arena scene
 or F5 to run the project. Uses procedural placeholder shapes; no asset downloads
 or plugins are required.
