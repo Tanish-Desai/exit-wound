@@ -1,6 +1,6 @@
 # NPC / Borrowed Bodies
 
-Godot 4 core prototype. Open `project.godot` and press F6 on the arena scene
+Godot 4 prototype with three handcrafted levels. Open `project.godot` and press F6 on the arena scene
 or F5 to run the project. Uses procedural placeholder shapes; no asset downloads
 or plugins are required.
 
@@ -12,7 +12,7 @@ or plugins are required.
 - Mouse wheel: cycle eligible bodies; the chosen body stays selected even
   when the mouse moves. Right mouse / E confirms that selection.
 - Q: self-damage and emergency escape.
-- R: restart, including during play.
+- R: restart the run from level 1, including during play.
 - L: toggle enemy movement freeze (enemies can still attack).
 - K: toggle enemy attacks (cancels pending punches; enemies can still move).
 
@@ -78,7 +78,8 @@ disables enemy firing. Gunfire follows swap slow motion like melee combat.
 
 ## Scene structure
 
-- `scenes/arena.tscn`: handcrafted walls, five body instances, and HUD.
+- `scenes/arena.tscn`: encounter controller and HUD.
+- `scenes/levels/level_1.tscn` through `level_3.tscn`: editable wall layouts and body spawns.
 - `scenes/body.tscn`: reusable physical body and collision shape.
 - `scripts/arena.gd`: encounter state, targeting, swaps, grid routes, and input.
 - `scripts/body.gd`: body health, movement, punch telegraph, and control behavior.
@@ -95,3 +96,31 @@ godot --headless --path . --script res://tests/core_test.gd
 The regression script checks combat, swap eligibility and window expiry,
 wall-independent swapping, occupant/body state, emergency penalties, fatal
 countdowns, defeat, and room clear. Combat feel still needs hands-on playtesting.
+
+## Levels
+
+Crowd readability: select the Arena root in the inspector to tune
+`minimum_enemy_distance` (default 64 pixels between enemy centers; 0 disables
+spacing). Enemies avoid closing that gap and separate existing crowds using
+normal collision-safe movement. The player is exempt, as are enemies on the
+opposite side of a wall. Spacing yields to walls and physically cramped areas;
+it does not teleport bodies or override the L freeze toggle.
+
+During swap slow motion, the screen dims while the player and selected body
+remain at normal brightness. Dimming follows the linear speed ramp in and out.
+Tune `swap_dim_strength` on Arena (default 0.6). Mouse-wheel selection still
+works through walls.
+
+1. **First Contact / Easy:** original open arena, 4 enemies (2 gunners).
+2. **Crossfire / Medium:** additional wall cover and tighter approaches,
+   6 enemies (3 gunners).
+3. **The Gauntlet / Hard:** staggered wall corridors and crossfire angles,
+   8 enemies (4 gunners).
+
+All obstacles are walls. The title displays the current level and difficulty.
+Eliminate all hostiles to display **LEVEL CLEARED** for two real-time seconds;
+combat stops during this announcement, then the next level loads automatically.
+The surviving player body carries its health and gun into the next level.
+Bullets, corpses, and swap windows are cleared between levels. Dev toggles and
+music persist. Clearing level 3 displays the final win message. Death ends the
+run; R starts a fresh run at level 1 with fists and full health.

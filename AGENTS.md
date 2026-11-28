@@ -27,8 +27,9 @@ roguelike built around body swapping and inherited weapons.
 - Swapping exchanges occupants: the target enemy controls the vacated body.
   Fatal countdowns remain with bodies. A full-health emergency target enters
   player control at 50% of its maximum health. Each window permits one swap.
-- Clear a room by eliminating hostile occupants; the final occupied body
-  becomes the player's body for the next room.
+- Three wall-only levels progress from 4 to 6 to 8 enemies. Announce each
+  clear for two real-time seconds, then advance automatically. Preserve the
+  surviving body, health, and weapon. Level 3 ends in victory; R restarts the run.
 - Mouse wheel cycles eligible swap targets through walls in stable order.
 - Block self-damage while any swap window is open, including normal windows.
   A wheel-selected target stays selected until invalid or the window ends.
@@ -36,6 +37,11 @@ roguelike built around body swapping and inherited weapons.
   Window and fatal countdown timers both follow simulation time. Restore
   normal speed after swapping, expiry, no eligible targets, or scene exit.
 - Treat these as initial recommendations; explicit user decisions override them.
+- Enemy spacing is configured by `minimum_enemy_distance` on Arena (64 pixels
+  center-to-center by default). Player bodies are exempt. Respect walls and
+  the movement-freeze toggle; never teleport enemies to separate a crowd.
+- During swap slow motion, dim the screen while redrawing the player and
+  selected body at normal brightness. Fade dimming with the speed transition.
 
 ## Scope and phases
 

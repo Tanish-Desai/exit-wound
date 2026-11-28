@@ -6,7 +6,7 @@ func _ready() -> void:
 	var music := load("res://assets/audio/bgm.mp3") as AudioStreamMP3
 	music.loop = true
 	stream = music
-	volume_db = -12.0
+	volume_db = -18.0
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	play()
 

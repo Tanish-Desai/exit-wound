@@ -1,76 +1,16 @@
 [gd_scene format=3 uid="uid://4ntexrew0nq6"]
 
 [ext_resource type="Script" uid="uid://7c8l5cutxs7x" path="res://scripts/arena.gd" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/body.tscn" id="2"]
+[ext_resource type="Script" uid="uid://cpgvni7stmg44" path="res://scripts/swap_focus.gd" id="focus"]
 
-[sub_resource type="RectangleShape2D" id="Horizontal"]
-size = Vector2(1120, 24)
-
-[sub_resource type="RectangleShape2D" id="Vertical"]
-size = Vector2(24, 536)
-
-[sub_resource type="RectangleShape2D" id="Pillar"]
-size = Vector2(64, 192)
-
-[sub_resource type="RectangleShape2D" id="Bench"]
-size = Vector2(160, 32)
-
-[sub_resource type="RectangleShape2D" id="SmallPillar"]
-size = Vector2(64, 96)
-
-[node name="Arena" type="Node2D" unique_id=1752415495]
+[node name="Arena" type="Node2D" unique_id=209255859]
 script = ExtResource("1")
 
-[node name="Walls" type="StaticBody2D" parent="." unique_id=1775567441]
-collision_mask = 2
+[node name="SwapFocus" type="CanvasLayer" parent="." unique_id=1277896983]
+layer = 2
 
-[node name="North" type="CollisionShape2D" parent="Walls" unique_id=1683897452]
-position = Vector2(576, 124)
-shape = SubResource("Horizontal")
-
-[node name="South" type="CollisionShape2D" parent="Walls" unique_id=1457540115]
-position = Vector2(576, 668)
-shape = SubResource("Horizontal")
-
-[node name="West" type="CollisionShape2D" parent="Walls" unique_id=2091129077]
-position = Vector2(28, 396)
-shape = SubResource("Vertical")
-
-[node name="East" type="CollisionShape2D" parent="Walls" unique_id=1043213453]
-position = Vector2(1124, 396)
-shape = SubResource("Vertical")
-
-[node name="CentralPillar" type="CollisionShape2D" parent="Walls" unique_id=442836288]
-position = Vector2(480, 352)
-shape = SubResource("Pillar")
-
-[node name="Bench" type="CollisionShape2D" parent="Walls" unique_id=1525061499]
-position = Vector2(784, 496)
-shape = SubResource("Bench")
-
-[node name="SmallPillar" type="CollisionShape2D" parent="Walls" unique_id=786103626]
-position = Vector2(800, 240)
-shape = SubResource("SmallPillar")
-
-[node name="Bodies" type="Node2D" parent="." unique_id=1451256978]
-
-[node name="PlayerBody" parent="Bodies" unique_id=502101787 instance=ExtResource("2")]
-position = Vector2(192, 384)
-player_controlled = true
-
-[node name="EnemyA" parent="Bodies" unique_id=505409760 instance=ExtResource("2")]
-position = Vector2(352, 256)
-
-[node name="EnemyB" parent="Bodies" unique_id=1326949506 instance=ExtResource("2")]
-position = Vector2(624, 384)
-has_gun = true
-
-[node name="EnemyC" parent="Bodies" unique_id=630457512 instance=ExtResource("2")]
-position = Vector2(960, 224)
-
-[node name="EnemyD" parent="Bodies" unique_id=778494287 instance=ExtResource("2")]
-position = Vector2(960, 576)
-has_gun = true
+[node name="Overlay" type="Node2D" parent="SwapFocus" unique_id=887967248]
+script = ExtResource("focus")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=479978701]
 

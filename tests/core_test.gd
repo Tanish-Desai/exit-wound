@@ -355,6 +355,64 @@ func run() -> void:
 	check(arena.player.health < 100.0, "Live enemies must navigate to and punch a stationary player")
 	check(arena.finished and not arena.player.alive, "Live enemy combat must eventually cause player defeat")
 
+	await fresh_arena()
+	arena.enemy_motion_frozen = true
+	arena.enemy_attacks_disabled = true
+	var survivor: ArenaBody = arena.player
+	survivor.health = 73.0
+	survivor.has_gun = true
+	for level: int in range(3):
+		check(arena.level_index == level and arena.hostile_count() == 4 + level * 2, "Each level should increase the hostile count")
+		for body: ArenaBody in arena.bodies:
+			for wall: Rect2 in arena.wall_rects:
+				check(not wall.grow(15.0).has_point(body.position), "Level spawn must not overlap a wall")
+			if body != arena.player:
+				check(not arena.find_route(body.position, arena.player.position).is_empty(), "Every enemy spawn must have a route to the player")
+		for body: ArenaBody in arena.bodies:
+			if body != arena.player:
+				body.take_damage(100.0, arena.player)
+		check(arena.finished and "CLEARED" in arena.get_node("HUD/Outcome").text, "Clearing each level must announce it to the player")
+		if level < 2:
+			check(arena.advancing, "Nonfinal levels should schedule automatic progression")
+			await create_timer(2.1, true, false, true).timeout
+			check(not arena.finished and arena.player == survivor and survivor.health == 73.0 and survivor.has_gun, "Auto progression must preserve the surviving body, health, and weapon")
+		else:
+			check(not arena.advancing and "YOU WIN" in arena.get_node("HUD/Outcome").text, "Final clear must end the run without a fourth level")
+
+	await fresh_arena()
+	old = arena.bodies[1]
+	target = arena.bodies[2]
+	old.position = Vector2(700, 350)
+	target.position = Vector2(740, 350)
+	old.velocity = Vector2.RIGHT * old.enemy_speed
+	old.apply_enemy_spacing(1.0 / 60.0)
+	check(old.velocity.x < 0.0, "Crowded enemies should move away from one another")
+	arena.minimum_enemy_distance = 32.0
+	old.velocity = Vector2.RIGHT * old.enemy_speed
+	old.apply_enemy_spacing(1.0 / 60.0)
+	check(old.velocity.x > 0.0, "Inspector spacing setting should control the desired gap")
+	arena.minimum_enemy_distance = 64.0
+	arena.enemy_motion_frozen = true
+	old.velocity = Vector2.ZERO
+	old.apply_enemy_spacing(1.0 / 60.0)
+	check(old.velocity == Vector2.ZERO, "Enemy spacing must respect the L freeze toggle")
+	arena.enemy_motion_frozen = false
+	old.player_controlled = true
+	old.velocity = Vector2.RIGHT * old.player_speed
+	old.apply_enemy_spacing(1.0 / 60.0)
+	check(old.velocity == Vector2.RIGHT * old.player_speed, "Spacing must never constrain player movement")
+	old.player_controlled = false
+	# Exercise separation using actual collision-safe movement, including in slow motion.
+	arena.enemy_attacks_disabled = true
+	old.set_physics_process(true)
+	target.set_physics_process(true)
+	Engine.time_scale = 0.25
+	for frame: int in range(180):
+		await physics_frame
+		await process_frame
+	check(old.position.distance_to(target.position) >= 62.0, "A moving crowd should separate toward the configured gap during slow motion")
+	Engine.time_scale = 1.0
+
 	print("Core prototype: %d checks, %d failures" % [checks, failures])
 	arena.queue_free()
 	await process_frame

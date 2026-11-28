@@ -60,6 +60,7 @@ func _physics_process(delta: float) -> void:
 			attack()
 	else:
 		update_enemy(delta)
+		apply_enemy_spacing(delta)
 	move_and_slide()
 	if has_gun:
 		update_aim_guide()
@@ -97,6 +98,28 @@ func update_enemy(delta: float) -> void:
 		route.remove_at(0)
 	if not route.is_empty():
 		velocity = global_position.direction_to(route[0]) * enemy_speed
+
+func apply_enemy_spacing(delta: float) -> void:
+	if player_controlled or arena.enemy_motion_frozen or arena.minimum_enemy_distance <= 0.0:
+		return
+	var gap: float = arena.minimum_enemy_distance
+	for other: ArenaBody in arena.bodies:
+		if other == self or not other.alive or other.player_controlled:
+			continue
+		var offset: Vector2 = other.global_position - global_position
+		var distance: float = offset.length()
+		if distance > gap + enemy_speed * delta * 2.0 or not arena.has_clear_strike(self, other):
+			continue
+		var toward: Vector2 = offset / distance if distance > 0.001 else Vector2.RIGHT if get_instance_id() < other.get_instance_id() else Vector2.LEFT
+		# Share the remaining gap between both agents. Existing crowds separate
+		# gradually using collision-safe movement instead of teleporting bodies.
+		var allowed: float = maxf(distance - gap, 0.0) / maxf(delta * 2.0, 0.001)
+		var closing: float = velocity.dot(toward)
+		if closing > allowed:
+			velocity -= toward * (closing - allowed)
+		if distance < gap:
+			velocity -= toward * minf((gap - distance) * 6.0, enemy_speed)
+	velocity = velocity.limit_length(enemy_speed)
 
 func attack() -> void:
 	if has_gun:
@@ -182,35 +205,39 @@ func die() -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	draw_visuals(self)
+
+# The focus overlay redraws only these visuals, never a second physics body.
+func draw_visuals(canvas: CanvasItem) -> void:
 	if not alive:
-		draw_line(Vector2(-8, -8), Vector2(8, 8), Color("43505a"), 3.0)
-		draw_line(Vector2(8, -8), Vector2(-8, 8), Color("43505a"), 3.0)
+		canvas.draw_line(Vector2(-8, -8), Vector2(8, 8), Color("43505a"), 3.0)
+		canvas.draw_line(Vector2(8, -8), Vector2(-8, 8), Color("43505a"), 3.0)
 		return
 	var tint := Color("70efd0") if player_controlled else Color("d7dee5")
 	if not player_controlled and health < max_health:
 		tint = Color("efac70")
 	if flash_left > 0.0:
 		tint = Color.WHITE
-	draw_circle(Vector2.ZERO, 15.0, tint)
-	draw_line(facing * 9.0, facing * 23.0, Color("14232b"), 5.0)
+	canvas.draw_circle(Vector2.ZERO, 15.0, tint)
+	canvas.draw_line(facing * 9.0, facing * 23.0, Color("14232b"), 5.0)
 	if has_gun:
-		draw_line(facing * 12.0, facing * 34.0, tint, 7.0)
-		draw_line(facing * 15.0, facing * 31.0, Color("14232b"), 3.0)
+		canvas.draw_line(facing * 12.0, facing * 34.0, tint, 7.0)
+		canvas.draw_line(facing * 15.0, facing * 31.0, Color("14232b"), 3.0)
 	if shot_flash > 0.0:
-		draw_circle(facing * 34.0, 5.0, Color("efac70"))
+		canvas.draw_circle(facing * 34.0, 5.0, Color("efac70"))
 	if has_gun and player_controlled:
 		var guide: Vector2 = to_local(aim_end)
 		for distance: int in range(38, int(guide.length()), 12):
-			draw_circle(guide.normalized() * distance, 1.5, Color(0.44, 0.94, 0.82, 0.7))
+			canvas.draw_circle(guide.normalized() * distance, 1.5, Color(0.44, 0.94, 0.82, 0.7))
 	if player_controlled:
-		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 32, tint, 2.0)
+		canvas.draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 32, tint, 2.0)
 	if windup_left > 0.0:
-		draw_arc(Vector2.ZERO, 27.0, facing.angle() - 0.9, facing.angle() + 0.9, 16, Color("efac70"), 4.0)
+		canvas.draw_arc(Vector2.ZERO, 27.0, facing.angle() - 0.9, facing.angle() + 0.9, 16, Color("efac70"), 4.0)
 		if has_gun:
-			draw_line(Vector2.ZERO, to_local(aim_end), Color(0.94, 0.67, 0.44, 0.45), 1.0)
+			canvas.draw_line(Vector2.ZERO, to_local(aim_end), Color(0.94, 0.67, 0.44, 0.45), 1.0)
 	if punch_flash > 0.0:
-		draw_arc(Vector2.ZERO, punch_range - 8.0, facing.angle() - 0.8, facing.angle() + 0.8, 16, tint, 4.0)
-	draw_rect(Rect2(-20, -32, 40, 4), Color("293943"))
-	draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), tint)
+		canvas.draw_arc(Vector2.ZERO, punch_range - 8.0, facing.angle() - 0.8, facing.angle() + 0.8, 16, tint, 4.0)
+	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color("293943"))
+	canvas.draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), tint)
 	if fatal_left >= 0.0:
-		draw_arc(Vector2.ZERO, 25.0, 0, TAU, 32, Color("efac70"), 2.0)
+		canvas.draw_arc(Vector2.ZERO, 25.0, 0, TAU, 32, Color("efac70"), 2.0)

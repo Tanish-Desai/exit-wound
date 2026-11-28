@@ -1,5 +1,11 @@
 extends Node2D
 
+const LEVELS: Array[String] = ["res://scenes/levels/level_1.tscn", "res://scenes/levels/level_2.tscn", "res://scenes/levels/level_3.tscn"]
+const LEVEL_NAMES: Array[String] = ["FIRST CONTACT / EASY", "CROSSFIRE / MEDIUM", "THE GAUNTLET / HARD"]
+var level_index: int = 0
+var advancing: bool = false
+var advance_timer: Timer
+
 @export var normal_window: float = 1.1
 @export var emergency_window: float = 3.0
 @export var normal_range: float = 230.0
@@ -7,6 +13,8 @@ extends Node2D
 @export_range(1.0, 100.0, 1.0) var self_damage_amount: float = 4.0
 @export_range(0.05, 1.0, 0.05) var swap_time_scale: float = 0.25
 @export_range(0.05, 1.0, 0.05) var slow_transition_seconds: float = 0.3
+@export_range(0.0, 160.0, 1.0) var minimum_enemy_distance: float = 64.0
+@export_range(0.0, 0.85, 0.05) var swap_dim_strength: float = 0.6
 
 var bodies: Array[ArenaBody] = []
 var player: ArenaBody
@@ -27,12 +35,60 @@ var swap_end: Vector2
 
 func _ready() -> void:
 	setup_input()
+	advance_timer = Timer.new()
+	advance_timer.one_shot = true
+	advance_timer.ignore_time_scale = true
+	advance_timer.timeout.connect(_advance_level)
+	add_child(advance_timer)
+	load_level(0)
+
+func load_level(index: int) -> void:
+	var survivor: ArenaBody = player
+	if is_instance_valid(survivor):
+		survivor.get_parent().remove_child(survivor)
+	for node_name: String in ["Walls", "Bodies"]:
+		var previous: Node = get_node_or_null(node_name)
+		if previous != null:
+			remove_child(previous)
+			previous.queue_free()
+	for bullet: Node in get_tree().get_nodes_in_group("bullets"):
+		if bullet.get_parent() == self:
+			bullet.queue_free()
+	var layout: Node2D = load(LEVELS[index]).instantiate()
+	for descendant: Node in layout.find_children("*", "", true, false):
+		descendant.owner = null
+	for child: Node in layout.get_children():
+		layout.remove_child(child)
+		add_child(child)
+	layout.free()
+	if is_instance_valid(survivor):
+		var spawn: ArenaBody = $Bodies/PlayerBody
+		survivor.position = spawn.position
+		$Bodies.remove_child(spawn)
+		spawn.free()
+		$Bodies.add_child(survivor)
+		survivor.velocity = Vector2.ZERO
+		survivor.windup_left = 0.0
+		survivor.cooldown = 0.0
+	level_index = index
+	finished = false
+	advancing = false
+	swap_left = 0.0
+	swap_flash = 0.0
+	selected = null
+	wheel_selection = false
+	emergency = false
+	bodies.clear()
+	wall_rects.clear()
+	$HUD/Outcome.text = ""
+	$HUD/Title.text = "LEVEL %d / 3 — %s" % [index + 1, LEVEL_NAMES[index]]
 	for child: Node in $Bodies.get_children():
 		var body := child as ArenaBody
 		bodies.append(body)
 		body.arena = self
-		body.damaged.connect(_on_body_damaged)
-		body.died.connect(_on_body_died)
+		if not body.damaged.is_connected(_on_body_damaged):
+			body.damaged.connect(_on_body_damaged)
+			body.died.connect(_on_body_died)
 		if body.player_controlled:
 			player = body
 	for node: Node in $Walls.get_children():
@@ -52,6 +108,13 @@ func _ready() -> void:
 				if wall.grow(16.0).has_point(point):
 					blocked = true
 			grid.set_point_solid(Vector2i(x, y), blocked)
+	update_targeting_speed()
+	update_hud()
+	queue_redraw()
+
+func _advance_level() -> void:
+	if advancing and is_instance_valid(player) and player.alive:
+		load_level(level_index + 1)
 
 func setup_input() -> void:
 	var keys: Dictionary = {
@@ -241,12 +304,19 @@ func nearest_walkable(point: Vector2) -> Vector2i:
 	return best
 
 func _on_body_died(body: ArenaBody) -> void:
+	if finished:
+		return
 	if body == player:
 		finished = true
 		$HUD/Outcome.text = "NO BODY LEFT\nPress R to restart"
-	elif hostile_count() == 0:
+	elif hostile_count() == 0 and player.health > 0.0:
 		finished = true
-		$HUD/Outcome.text = "ROOM CLEARED\nPress R to play again"
+		if level_index < LEVELS.size() - 1:
+			advancing = true
+			$HUD/Outcome.text = "LEVEL %d CLEARED\nNext level in 2 seconds…" % [level_index + 1]
+			advance_timer.start(2.0)
+		else:
+			$HUD/Outcome.text = "LEVEL 3 CLEARED — YOU WIN!\nPress R to play again"
 	select_target()
 	update_targeting_speed()
 
@@ -261,7 +331,7 @@ func update_hud() -> void:
 	$HUD/Status.text = "BODY %d / %d HP     HOSTILES %d     WEAPON: %s" % [ceili(player.health), ceili(player.max_health), hostile_count(), "GUN" if player.has_gun else "FISTS"]
 	$HUD/DevStatus.text = "DEV:  L — enemy movement: %s     K — enemy attacks: %s" % ["FROZEN" if enemy_motion_frozen else "ON", "OFF" if enemy_attacks_disabled else "ON"]
 	if finished:
-		$HUD/Hint.text = "Run complete."
+		$HUD/Hint.text = "Level cleared — advancing automatically…" if advancing else "Run complete."
 	elif swap_left > 0.0:
 		var mode: String = "EMERGENCY" if emergency else "TAINTED / GUNNERS"
 		var target_text: String = "%s (%d HP)" % [selected.name, ceili(selected.health)] if is_instance_valid(selected) else "no eligible target"
