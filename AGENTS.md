@@ -15,9 +15,8 @@ roguelike built around body swapping and inherited weapons.
   separate from the identity controlling it.
 - An enemy below full health is **tainted** and eligible for normal swaps.
   Swapping does not require line of sight; constrain it by range.
-- Full-health gunners are also eligible during normal swap windows, at the
-  same 50% health penalty as healthy emergency targets. Healthy unarmed
-  enemies still require an emergency window.
+- All full-health enemies, including melee enemies, are eligible during any
+  open swap window. They enter player control at 50% maximum health.
 - Direct attacks can kill enemies. Repeatable self-damage costs 4 HP per
   use and enables a longer swap window and extended swap range.
 - During that self-damage window, full-health enemies can also be targeted,
@@ -42,6 +41,14 @@ roguelike built around body swapping and inherited weapons.
   the movement-freeze toggle; never teleport enemies to separate a crowd.
 - During swap slow motion, dim the screen while redrawing the player and
   selected body at normal brightness. Fade dimming with the speed transition.
+- PlayerCamera smoothly follows the currently possessed body using real-time
+  easing. Export zoom and follow strength; snap on level load/restart only.
+- Enemies acquire aggro only inside their exported sensing distance with a
+  clear wall-free view. Once alerted they pursue; new enemy occupants reset aggro.
+- Enemy gunners track/fire only inside their exported engagement distance,
+  with clear sight and an on-screen origin. Cancel windup if these checks fail.
+- Swap mode smoothly zooms out by an exported fraction (40% default), farther
+  if needed to fit the swap radius plus padding, then eases back on exit.
 
 ## Scope and phases
 

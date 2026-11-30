@@ -67,7 +67,8 @@ func run() -> void:
 	var healthy_gunner: ArenaBody = arena.bodies[2]
 	healthy_gunner.position = Vector2(350, 300)
 	check(arena.can_swap(healthy_gunner), "Healthy gunners must be eligible during ordinary swap windows")
-	check(not arena.can_swap(arena.bodies[3]), "Healthy unarmed enemies must remain ineligible for ordinary swaps")
+	arena.bodies[3].position = Vector2(300, 350)
+	check(arena.can_swap(arena.bodies[3]), "Healthy melee enemies must be eligible during ordinary swap windows")
 	arena._process(arena.normal_window + 0.01)
 	check(not arena.can_swap(target), "Expired windows must reject swaps")
 	check(not arena.can_swap(healthy_gunner), "Healthy gunners must still require an open swap window")
@@ -248,6 +249,7 @@ func run() -> void:
 	blocker.position = Vector2(960, 600)
 	await physics_frame
 	old.position = Vector2(200, 500)
+	gunner.aggro = true
 	gunner.windup_left = 0.5
 	gunner.update_enemy(0.1)
 	check(is_equal_approx(gunner.facing.angle(), 0.2), "Gunner aim should track at limited angular speed during windup")
@@ -324,6 +326,15 @@ func run() -> void:
 	await fresh_arena()
 	old = arena.player
 	target = arena.bodies[1]
+	target.position = old.position + Vector2(100, 0)
+	check(not arena.can_swap(target), "Healthy melee enemies must still require an open window")
+	old.take_damage(20.0, target)
+	check(not arena.emergency and arena.swap_to(target), "A normal window must allow swapping into a healthy melee enemy")
+	check(arena.player == target and target.health == 50.0 and old.health == 80.0, "Healthy melee possession must cost half the target health and retain old body health")
+
+	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
 	old.position = Vector2(300, 330)
 	target.position = Vector2(300, 300)
 	arena.enemy_motion_frozen = true
@@ -345,6 +356,8 @@ func run() -> void:
 	check(Engine.time_scale == 1.0, "Scene exit/restart must not leak slow motion")
 	check(not arena.finished and arena.hostile_count() == 4 and arena.player.health == 100.0, "A new scene should reset encounter state")
 	check(not arena.enemy_motion_frozen and not arena.enemy_attacks_disabled, "Restart should reset both dev toggles")
+	# Move one enemy into sensing distance before exercising combat.
+	arena.bodies[1].position = arena.player.position + Vector2(100, 0)
 	# Exercise actual engine movement, collisions, telegraphs, damage, and defeat.
 	arena.set_process(true)
 	for body: ArenaBody in arena.bodies:
@@ -412,6 +425,97 @@ func run() -> void:
 		await process_frame
 	check(old.position.distance_to(target.position) >= 62.0, "A moving crowd should separate toward the configured gap during slow motion")
 	Engine.time_scale = 1.0
+
+	await fresh_arena()
+	var camera: Camera2D = arena.get_node("PlayerCamera")
+	camera.set_process(false)
+	check(camera.position == arena.player.position, "Camera should start centered on the player")
+	arena.player.position.x += 100.0
+	var origin: Vector2 = camera.position
+	camera._process(0.1)
+	check(camera.position.x > origin.x and camera.position.x < arena.player.position.x, "Camera must follow lazily without snapping")
+	var one_step: Vector2 = camera.position
+	camera.position = origin
+	camera._process(0.05)
+	camera._process(0.05)
+	check(camera.position.distance_to(one_step) < 0.01, "Follow should be frame-rate independent")
+	camera.position = origin
+	Engine.time_scale = 0.25
+	camera._process(0.025)
+	check(camera.position.distance_to(one_step) < 0.01, "Camera should retain responsiveness in slow motion")
+	Engine.time_scale = 1.0
+	camera.zoom_amount = 2.0
+	camera._process(4.0)
+	check(camera.zoom.is_equal_approx(Vector2(2.0, 2.0)), "Exported zoom should update the camera")
+	camera.follow_strength = 1.0
+	camera.position = origin
+	camera._process(0.1)
+	check(camera.position.distance_to(origin) < one_step.distance_to(origin), "Lower follow strength should give more lag")
+	arena.inflict_self_damage()
+	check(arena.swap_to(arena.bodies[1]), "Camera regression should swap to another body")
+	var before: float = camera.position.distance_to(arena.player.position)
+	camera._process(0.1)
+	check(camera.position.distance_to(arena.player.position) < before, "Camera must retarget the newly possessed body")
+
+	await fresh_arena()
+	camera = arena.get_node("PlayerCamera")
+	camera.set_process(false)
+	for body: ArenaBody in arena.bodies:
+		if body != arena.player:
+			body.update_enemy(0.1)
+			check(not body.aggro and body.velocity == Vector2.ZERO, "Enemies should start idle outside their sensing radius")
+	target = arena.bodies[1]
+	target.position = Vector2(416, 352)
+	arena.player.position = Vector2(544, 352)
+	await physics_frame
+	await process_frame
+	target.update_enemy(0.1)
+	check(not target.aggro, "Walls must prevent nearby enemies sensing the player")
+	arena.player.position = Vector2(416, 500)
+	await physics_frame
+	await process_frame
+	target.update_enemy(0.1)
+	check(target.aggro, "An enemy should become alert inside sensing distance with clear sight")
+	arena.player.position = Vector2(1000, 500)
+	target.update_enemy(0.1)
+	check(target.aggro and target.velocity.length() > 0.0, "An alerted enemy should continue pursuing beyond initial sensing range")
+	target.has_gun = true
+	arena.player.position = Vector2(416, 500)
+	camera.snap_to_player()
+	await physics_frame
+	await process_frame
+	check(target.can_engage_with_gun(), "Visible nearby alerted gunners should be allowed to aim")
+	camera.position = Vector2(100, 100)
+	camera.force_update_scroll()
+	var aim_before: Vector2 = target.facing
+	target.windup_left = 0.5
+	target.update_enemy(0.1)
+	check(target.facing == aim_before and target.windup_left == 0.0, "Offscreen gunners must stop tracking and cancel pending shots")
+	target.cooldown = 0.0
+	var count_before: int = get_nodes_in_group("bullets").size()
+	target.shoot()
+	check(get_nodes_in_group("bullets").size() == count_before, "Offscreen gunners must reject shots even when inside firing distance")
+	camera.snap_to_player()
+	arena.player.position = target.position + Vector2(0, target.gun_engage_distance + 50.0)
+	check(not target.can_engage_with_gun(), "Gunners must respect their separate firing threshold")
+	arena.player.position = Vector2(192, 384)
+	camera.snap_to_player()
+	check(arena.inflict_self_damage(), "Camera framing test should open a swap window")
+	var base_zoom: float = camera.zoom.x
+	camera._process(0.1)
+	check(camera.zoom.x < base_zoom and camera.zoom.x > camera.desired_zoom(), "Swap zoom should ease outward rather than snap")
+	camera._process(5.0)
+	var radius: float = arena.emergency_range
+	var canvas: Transform2D = camera.get_viewport().get_canvas_transform()
+	var view: Rect2 = camera.get_viewport_rect()
+	for axis: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		check(view.has_point(canvas * (arena.player.position + axis * radius)), "The full emergency swap radius should fit in the camera")
+	var wide_zoom: float = camera.zoom.x
+	arena._process(arena.emergency_window + 0.01)
+	camera._process(0.1)
+	check(camera.zoom.x > wide_zoom and camera.zoom.x < base_zoom, "Ending swap mode must smoothly restore normal zoom")
+	camera._process(5.0)
+	check(is_equal_approx(camera.zoom.x, base_zoom), "Normal camera zoom must be restored after swap mode")
 
 	print("Core prototype: %d checks, %d failures" % [checks, failures])
 	arena.queue_free()

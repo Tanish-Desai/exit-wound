@@ -110,6 +110,7 @@ func load_level(index: int) -> void:
 			grid.set_point_solid(Vector2i(x, y), blocked)
 	update_targeting_speed()
 	update_hud()
+	$PlayerCamera.snap_to_player()
 	queue_redraw()
 
 func _advance_level() -> void:
@@ -198,7 +199,7 @@ func can_swap(target: ArenaBody) -> bool:
 	if target == player or not target.alive or target.health <= 0.0:
 		return false
 	var reach: float = emergency_range if emergency else normal_range
-	return player.global_position.distance_to(target.global_position) <= reach and (emergency or target.has_gun or target.health < target.max_health)
+	return player.global_position.distance_to(target.global_position) <= reach
 
 func swap_to(target: ArenaBody) -> bool:
 	if not can_swap(target):
@@ -333,7 +334,7 @@ func update_hud() -> void:
 	if finished:
 		$HUD/Hint.text = "Level cleared — advancing automatically…" if advancing else "Run complete."
 	elif swap_left > 0.0:
-		var mode: String = "EMERGENCY" if emergency else "TAINTED / GUNNERS"
+		var mode: String = "EMERGENCY" if emergency else "NORMAL"
 		var target_text: String = "%s (%d HP)" % [selected.name, ceili(selected.health)] if is_instance_valid(selected) else "no eligible target"
 		$HUD/Hint.text = "SWAP %.1fs / %s — %s — Wheel: choose / RMB or E: swap%s" % [swap_left, mode, target_text, " / SLOW" if targeting_slowed else ""]
 	else:

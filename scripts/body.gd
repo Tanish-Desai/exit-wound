@@ -22,6 +22,10 @@ signal died(body: ArenaBody)
 @export var gun_player_cooldown: float = 0.35
 @export var gun_turn_speed: float = 2.0 # Radians per simulation second.
 @export var bullet_speed: float = 650.0
+@export_range(0.0, 1000.0, 10.0) var sense_distance: float = 180.0
+@export_range(0.0, 1000.0, 10.0) var gun_engage_distance: float = 200.0
+
+var aggro: bool = false
 
 var health: float = 100.0
 var alive: bool = true
@@ -71,9 +75,18 @@ func update_enemy(delta: float) -> void:
 	var target: ArenaBody = arena.player
 	if not is_instance_valid(target) or not target.alive:
 		return
+	if not aggro:
+		aggro = global_position.distance_to(target.global_position) <= sense_distance and arena.has_clear_strike(self, target)
+		if not aggro:
+			windup_left = 0.0
+			return
 	var desired: Vector2 = global_position.direction_to(target.global_position)
+	var gun_ready: bool = can_engage_with_gun() if has_gun else false
 	if has_gun:
-		facing = Vector2.from_angle(rotate_toward(facing.angle(), desired.angle(), gun_turn_speed * delta))
+		if gun_ready:
+			facing = Vector2.from_angle(rotate_toward(facing.angle(), desired.angle(), gun_turn_speed * delta))
+		else:
+			windup_left = 0.0
 	if arena.enemy_attacks_disabled:
 		windup_left = 0.0
 	if windup_left > 0.0:
@@ -83,8 +96,8 @@ func update_enemy(delta: float) -> void:
 		return
 	if not has_gun:
 		facing = desired
-	var attack_range: float = gun_range if has_gun else punch_range - 8.0
-	if not arena.enemy_attacks_disabled and global_position.distance_to(target.global_position) < attack_range and arena.has_clear_strike(self, target):
+	var in_attack_range: bool = gun_ready if has_gun else global_position.distance_to(target.global_position) < punch_range - 8.0 and arena.has_clear_strike(self, target)
+	if not arena.enemy_attacks_disabled and in_attack_range:
 		if cooldown <= 0.0:
 			windup_left = gun_windup if has_gun else enemy_windup
 		return
@@ -127,6 +140,16 @@ func attack() -> void:
 	else:
 		punch()
 
+func can_engage_with_gun() -> bool:
+	if not aggro or not is_instance_valid(arena.player) or not arena.player.alive:
+		return false
+	if global_position.distance_to(arena.player.global_position) > minf(gun_engage_distance, gun_range):
+		return false
+	# Use the actual smoothed camera transform: distance alone cannot guarantee
+	# visibility near screen edges, while panning, or at different zoom values.
+	var screen_position: Vector2 = get_viewport().get_canvas_transform() * global_position
+	return get_viewport_rect().grow(-40.0).has_point(screen_position) and arena.has_clear_strike(self, arena.player)
+
 func gun_trace() -> Dictionary:
 	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + facing * gun_range, 3, [get_rid()])
 	return get_world_2d().direct_space_state.intersect_ray(query)
@@ -138,7 +161,7 @@ func update_aim_guide() -> void:
 func shoot() -> void:
 	if not alive or not has_gun or cooldown > 0.0 or arena.finished:
 		return
-	if not player_controlled and arena.enemy_attacks_disabled:
+	if not player_controlled and (arena.enemy_attacks_disabled or not can_engage_with_gun()):
 		return
 	cooldown = gun_player_cooldown if player_controlled else gun_enemy_cooldown
 	shot_flash = 0.12
@@ -188,6 +211,7 @@ func take_damage(amount: float, attacker: ArenaBody) -> void:
 
 func set_controlled(value: bool) -> void:
 	player_controlled = value
+	aggro = false
 	windup_left = 0.0
 	route.clear()
 	path_left = 0.0

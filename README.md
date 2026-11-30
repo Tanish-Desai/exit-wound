@@ -42,8 +42,9 @@ window, eligible bodies have mint rings and the selected target has a white ring
 
 Punches damage enemies directly. Enemy hits on the player open a 1.1-second
 window to swap with a tainted enemy within 230 pixels.
-Full-health gunners are also eligible during normal windows, entering player
-control at 50% maximum health. Healthy unarmed enemies require an emergency window.
+Full-health enemies, both melee and gunners, are eligible during any open
+swap window, entering player control at 50% maximum health. Tainted bodies
+keep their existing health. Range and window requirements still apply.
 Swaps ignore walls; punches do not. Each window allows one exchange of occupants. Bodies retain
 their position, health, and fatal countdown.
 
@@ -139,3 +140,27 @@ The surviving player body carries its health and gun into the next level.
 Bullets, corpses, and swap windows are cleared between levels. Dev toggles and
 music persist. Clearing level 3 displays the final win message. Death ends the
 run; R starts a fresh run at level 1 with fists and full health.
+
+## Camera
+
+`swap_zoom_out_fraction` defaults to 0.4 (40% less zoom). Swap windows ease
+the camera out, automatically going farther if needed to fit the entire
+swap radius plus `swap_frame_padding` (24 world pixels), including follow lag.
+`zoom_strength` controls this real-time easing (default 6). Normal zoom returns
+after swapping, window expiry, death, or level clear.
+
+Enemies begin idle. Each body's exported `sense_distance` defaults to 180
+pixels and requires an unobstructed view through the walls before acquiring
+aggro. Alerted enemies continue chasing around cover; enemies do not alert
+one another. A newly enemy-controlled body must acquire the player again.
+Enemy gun aim and firing additionally require `gun_engage_distance` (200
+pixels by default), clear sight, and an origin at least 40 screen pixels
+inside the actual camera frame. These checks cancel pending gunshots when
+the player leaves cover/range or the gunner goes offscreen. Bullets already
+fired continue moving. The player's inherited gun keeps its full weapon range.
+
+Select Arena → PlayerCamera in the inspector. `zoom_amount` defaults to 1.6
+(higher zooms in); `follow_strength` defaults to 4 (lower is slower/lazier).
+The camera follows the current body smoothly, including after swapping, and
+snaps to the spawn on level load/restart. Follow uses real time during slow
+motion. HUD remains fixed; mouse aim and highlights use the camera transform.
