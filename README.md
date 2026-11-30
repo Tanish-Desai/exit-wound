@@ -143,6 +143,10 @@ run; R starts a fresh run at level 1 with fists and full health.
 
 ## Camera
 
+Receiving damage from an attack alerts an enemy even beyond its sensing radius.
+It then pursues the player. This does not bypass gunner engagement distance,
+wall checks, or the requirement to be on-screen before aiming/firing.
+
 `swap_zoom_out_fraction` defaults to 0.4 (40% less zoom). Swap windows ease
 the camera out, automatically going farther if needed to fit the entire
 swap radius plus `swap_frame_padding` (24 world pixels), including follow lag.

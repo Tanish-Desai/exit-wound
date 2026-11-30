@@ -517,6 +517,27 @@ func run() -> void:
 	camera._process(5.0)
 	check(is_equal_approx(camera.zoom.x, base_zoom), "Normal camera zoom must be restored after swap mode")
 
+	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	old.position = Vector2(200, 576)
+	old.has_gun = true
+	old.facing = Vector2.RIGHT
+	target.position = Vector2(550, 576)
+	target.has_gun = true
+	await physics_frame
+	await process_frame
+	target.update_enemy(0.1)
+	check(not target.aggro, "Distant enemies should remain idle before an attack")
+	target.take_damage(0.0, old)
+	check(not target.aggro, "Zero-damage events must not trigger awareness")
+	old.shoot()
+	await resolve_bullets()
+	check(target.health == 75.0 and target.aggro, "A player bullet must alert its victim beyond sensing range")
+	target.update_enemy(0.1)
+	check(target.velocity.length() > 0.0, "Damaged enemies must start pursuing the player")
+	check(target.windup_left == 0.0 and not target.can_engage_with_gun(), "Damage alerts must not bypass gunner firing range or visibility restrictions")
+
 	print("Core prototype: %d checks, %d failures" % [checks, failures])
 	arena.queue_free()
 	await process_frame

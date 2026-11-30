@@ -45,6 +45,8 @@ roguelike built around body swapping and inherited weapons.
   easing. Export zoom and follow strength; snap on level load/restart only.
 - Enemies acquire aggro only inside their exported sensing distance with a
   clear wall-free view. Once alerted they pursue; new enemy occupants reset aggro.
+- Receiving positive attack damage also alerts enemies beyond sensing range;
+  gunner firing range and on-screen restrictions still apply.
 - Enemy gunners track/fire only inside their exported engagement distance,
   with clear sight and an on-screen origin. Cancel windup if these checks fail.
 - Swap mode smoothly zooms out by an exported fraction (40% default), farther

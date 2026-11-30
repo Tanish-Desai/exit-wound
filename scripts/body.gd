@@ -197,6 +197,11 @@ func punch() -> void:
 func take_damage(amount: float, attacker: ArenaBody) -> void:
 	if not alive:
 		return
+	# Receiving an attack reveals the threat even outside the sensing radius.
+	# Enemy friendly fire is blocked by the attack systems before reaching here.
+	if amount > 0.0 and not player_controlled and is_instance_valid(attacker) and attacker != self:
+		aggro = true
+		path_left = 0.0
 	health = maxf(0.0, health - amount)
 	flash_left = 0.16
 	damaged.emit(self, attacker)
