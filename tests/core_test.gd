@@ -387,10 +387,10 @@ func run() -> void:
 		check(arena.finished and "CLEARED" in arena.get_node("HUD/Outcome").text, "Clearing each level must announce it to the player")
 		if level < 2:
 			check(arena.advancing, "Nonfinal levels should schedule automatic progression")
-			await create_timer(2.1, true, false, true).timeout
+			await create_timer(arena.clear_fade_seconds + arena.clear_hold_seconds + arena.clear_to_black_seconds + 0.1, true, false, true).timeout
 			check(not arena.finished and arena.player == survivor and survivor.health == 73.0 and survivor.has_gun, "Auto progression must preserve the surviving body, health, and weapon")
 		else:
-			check(not arena.advancing and "YOU WIN" in arena.get_node("HUD/Outcome").text, "Final clear must end the run without a fourth level")
+			check(not arena.advancing and arena.level_cleared and arena.get_node("HUD/Outcome").text == "CLEARED", "Final clear must end the run without a fourth level")
 
 	await fresh_arena()
 	old = arena.bodies[1]

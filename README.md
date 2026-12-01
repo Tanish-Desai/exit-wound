@@ -15,8 +15,9 @@ To rebuild with the matching Godot export templates installed:
 godot --headless --path . --export-release "Windows Desktop" "exports/NPC — Borrowed Bodies.exe"
 ```
 
-Godot 4 prototype with three handcrafted levels. Open `project.godot` and press F6 on the arena scene
-or F5 to run the project. Uses procedural placeholder shapes; no asset downloads
+Godot 4 prototype with three handcrafted levels. Open `project.godot` and press
+F5 to launch the start menu. F6 on the arena scene runs combat directly for development.
+Uses procedural placeholder shapes; no asset downloads
 or plugins are required.
 
 ## Controls
@@ -27,12 +28,25 @@ or plugins are required.
 - Mouse wheel: cycle eligible bodies; the chosen body stays selected even
   when the mouse moves. Right mouse / E confirms that selection.
 - Q: self-damage and emergency escape.
+- Escape: pause / resume; return from the controls screen to its menu.
 - R: restart the run from level 1, including during play.
 - L: toggle enemy movement freeze (enemies can still attack).
 - K: toggle enemy attacks (cancels pending punches; enemies can still move).
 
 The two dev toggles are independent, leave player controls active, and reset
-on restart. Their current state is displayed at the bottom of the HUD.
+on restart. Keybindings and swap instructions live under **Show Controls** in
+the start and pause menus; gameplay has no persistent status text.
+
+Both menus offer **Start Game** and **Show Controls**. The pause menu also offers
+**Resume**; Start Game begins a fresh run. Pausing freezes combat, swap/fatal
+countdowns, slow-motion transitions, and the level-clear timer. Resume preserves
+the current body, window, and selected target. The bottom-right version label
+comes from `application/config/version` in `project.godot` (currently 0.1.0).
+
+The start menu is silent. Gameplay starts the music; pausing keeps the same
+track running at normal pitch through a 550 Hz high-pass filter and 5.5 kHz
+low-pass filter for a thin old-stereo sound. Resuming bypasses both filters
+and restores the existing swap slow-motion pitch behavior.
 
 White bodies are healthy enemies, orange bodies are tainted, and the mint
 double-ring body is the player. Enemy arcs telegraph punches. During a swap
@@ -56,6 +70,12 @@ the mouse. Normal speed returns on swap, expiry, no eligible targets, death,
 room clear, or scene exit/restart. Swap and fatal timers both use simulation
 time (a 1.1-second window lasts 4.4 real seconds at 25% speed).
 
+A large white pause symbol appears in the top-right corner during swap slow motion.
+It fades out and in twice on activation (0.7 real seconds), then stays solid.
+At 50% of the swap window elapsed, it pulses every 0.9 real seconds; at 75%,
+the period shortens to 0.4 seconds. Pulses use smooth opacity fades. The symbol
+hides when swapping, expiry, or loss of eligible targets ends swap mode.
+
 Q subtracts 4 HP per press and opens a 3-second swap window with 430-pixel range.
 Nonlethal self-damage does not force the body to die. Self-damage is blocked
 while any swap window is open, including windows triggered by enemy hits.
@@ -78,7 +98,7 @@ There is no procedural generation or parry yet.
 
 The player starts unarmed. Two enemies have guns (visible barrels); swapping
 into one gives the player that body's gun, and swapping out leaves it behind.
-The HUD shows the current weapon. Guns have unlimited ammunition for this
+The barrel identifies a gun-equipped body. Guns have unlimited ammunition for this
 prototype and fire moving bullets at 650 pixels per simulation second, with 500-pixel range and
 25 damage. Walls and the first body stop each shot; enemies do not damage
 one another. Enemy gunners navigate into range and line of sight, then stop
@@ -94,7 +114,9 @@ disables enemy firing. Gunfire follows swap slow motion like melee combat.
 
 ## Scene structure
 
-- `scenes/arena.tscn`: encounter controller and HUD.
+- `scenes/main.tscn`: start/pause flow and arena lifecycle.
+- `scenes/menu.tscn`: shared menus, controls screen, and version label.
+- `scenes/arena.tscn`: encounter controller, swap indicator, and outcome announcements.
 - `scenes/levels/level_1.tscn` through `level_3.tscn`: editable wall layouts and body spawns.
 - `scenes/body.tscn`: reusable physical body and collision shape.
 - `scripts/arena.gd`: encounter state, targeting, swaps, grid routes, and input.
@@ -107,11 +129,15 @@ Import before running the regression script on a fresh checkout:
 ```sh
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script res://tests/core_test.gd
+godot --headless --path . --script res://tests/menu_test.gd
 ```
 
 The regression script checks combat, swap eligibility and window expiry,
 wall-independent swapping, occupant/body state, emergency penalties, fatal
 countdowns, defeat, and room clear. Combat feel still needs hands-on playtesting.
+The menu checks cover startup, controls navigation, pause/resume, restarting,
+paused level advancement, the swap indicator's fade checkpoints, clear-screen
+font weight/opacity, and music playback/filter routing.
 
 ## Levels
 
@@ -133,9 +159,16 @@ works through walls.
 3. **The Gauntlet / Hard:** staggered wall corridors and crossfire angles,
    8 enemies (4 gunners).
 
-All obstacles are walls. The title displays the current level and difficulty.
-Eliminate all hostiles to display **LEVEL CLEARED** for two real-time seconds;
-combat stops during this announcement, then the next level loads automatically.
+All obstacles are walls.
+Eliminate all hostiles to fade into **CLEARED** over 0.22 seconds, hold it for
+3.5 seconds, then fade to black over 0.35 seconds. The next level loads under
+black and fades into view over 0.45 seconds; new runs also use this reveal.
+Combat stops during the clear announcement. Presentation uses real time and
+freezes during pause. Tune these durations on Arena. Final victory fades into
+the clear screen and holds there.
+During the announcement, the screen uses black fills with white outlines.
+The white banner uses Inter Black (weight 900), expanded across the full
+viewport at 70% opacity. The bundled font's license is in `assets/fonts/OFL.txt`.
 The surviving player body carries its health and gun into the next level.
 Bullets, corpses, and swap windows are cleared between levels. Dev toggles and
 music persist. Clearing level 3 displays the final win message. Death ends the

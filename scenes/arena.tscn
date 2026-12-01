@@ -1,14 +1,18 @@
 [gd_scene format=3 uid="uid://4ntexrew0nq6"]
 
 [ext_resource type="Script" uid="uid://7c8l5cutxs7x" path="res://scripts/arena.gd" id="1"]
+[ext_resource type="Script" uid="uid://b30w0x8qvubev" path="res://scripts/player_camera.gd" id="camera"]
 [ext_resource type="Script" uid="uid://cpgvni7stmg44" path="res://scripts/swap_focus.gd" id="focus"]
 
-[ext_resource type="Script" path="res://scripts/player_camera.gd" id="camera"]
+[ext_resource type="Script" path="res://scripts/swap_indicator.gd" id="indicator"]
+
+[ext_resource type="Script" path="res://scripts/level_outcome.gd" id="outcome"]
 
 [node name="Arena" type="Node2D" unique_id=209255859]
 script = ExtResource("1")
+slow_transition_seconds = 0.7000000000000001
 
-[node name="PlayerCamera" type="Camera2D" parent="."]
+[node name="PlayerCamera" type="Camera2D" parent="." unique_id=980772006]
 script = ExtResource("camera")
 
 [node name="SwapFocus" type="CanvasLayer" parent="." unique_id=1277896983]
@@ -18,45 +22,26 @@ layer = 2
 script = ExtResource("focus")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=479978701]
+layer = 4
 
-[node name="Title" type="Label" parent="HUD" unique_id=1267089325]
-offset_left = 32.0
-offset_top = 14.0
-theme_override_colors/font_color = Color(0.45, 0.94, 0.82, 1)
-theme_override_font_sizes/font_size = 26
-text = "NPC / BORROWED BODIES"
+[node name="SwapIndicator" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -124.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 124.0
+grow_horizontal = 0
+script = ExtResource("indicator")
 
-[node name="Status" type="Label" parent="HUD" unique_id=222912039]
-offset_left = 32.0
-offset_top = 52.0
-theme_override_font_sizes/font_size = 18
-
-[node name="Hint" type="Label" parent="HUD" unique_id=287933225]
-offset_left = 32.0
-offset_top = 81.0
-theme_override_font_sizes/font_size = 16
-
-[node name="Controls" type="Label" parent="HUD" unique_id=586067865]
-offset_left = 32.0
-offset_top = 692.0
-theme_override_font_sizes/font_size = 16
-text = "WASD / arrows  MOVE     Mouse  AIM     LMB / Space  ATTACK     RMB / E  SWAP     Q  SELF-DAMAGE     R  RESTART
-Swap to inherit a gun. Wheel chooses targets. Q costs 4 HP and gives more swap time/range."
-
-[node name="DevStatus" type="Label" parent="HUD" unique_id=1656591696]
-offset_left = 32.0
-offset_top = 744.0
-theme_override_colors/font_color = Color(0.45, 0.94, 0.82, 1)
-theme_override_font_sizes/font_size = 14
-
-[node name="Outcome" type="Label" parent="HUD" unique_id=1226903441]
-offset_left = 235.0
-offset_top = 310.0
-offset_right = 917.0
-offset_bottom = 415.0
-theme_override_colors/font_color = Color(0.45, 0.94, 0.82, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
-theme_override_constants/shadow_offset_x = 3
-theme_override_constants/shadow_offset_y = 3
-theme_override_font_sizes/font_size = 32
-horizontal_alignment = 1
+[node name="Outcome" type="Control" parent="HUD" unique_id=1226903441]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("outcome")

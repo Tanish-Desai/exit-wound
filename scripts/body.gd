@@ -237,10 +237,14 @@ func _draw() -> void:
 	draw_visuals(self)
 
 # The focus overlay redraws only these visuals, never a second physics body.
-func draw_visuals(canvas: CanvasItem) -> void:
+func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 	if not alive:
-		canvas.draw_line(Vector2(-8, -8), Vector2(8, 8), Color("43505a"), 3.0)
-		canvas.draw_line(Vector2(8, -8), Vector2(-8, 8), Color("43505a"), 3.0)
+		var corpse_color := Color.WHITE if outline_only else Color("43505a")
+		canvas.draw_line(Vector2(-8, -8), Vector2(8, 8), corpse_color, 3.0)
+		canvas.draw_line(Vector2(8, -8), Vector2(-8, 8), corpse_color, 3.0)
+		return
+	if outline_only:
+		draw_outline_visuals(canvas)
 		return
 	var tint := Color("70efd0") if player_controlled else Color("d7dee5")
 	if not player_controlled and health < max_health:
@@ -270,3 +274,22 @@ func draw_visuals(canvas: CanvasItem) -> void:
 	canvas.draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), tint)
 	if fatal_left >= 0.0:
 		canvas.draw_arc(Vector2.ZERO, 25.0, 0, TAU, 32, Color("efac70"), 2.0)
+
+func draw_outline_visuals(canvas: CanvasItem) -> void:
+	canvas.draw_circle(Vector2.ZERO, 15.0, Color.BLACK)
+	canvas.draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 48, Color.WHITE, 1.0, true)
+	draw_outlined_segment(canvas, facing * 9.0, facing * 23.0, 5.0)
+	if has_gun:
+		draw_outlined_segment(canvas, facing * 12.0, facing * 34.0, 7.0)
+	if player_controlled:
+		canvas.draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 48, Color.WHITE, 1.0, true)
+	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color.BLACK)
+	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color.WHITE, false, 1.0)
+	canvas.draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), Color.WHITE, false, 1.0)
+
+func draw_outlined_segment(canvas: CanvasItem, start: Vector2, end: Vector2, width: float) -> void:
+	var normal: Vector2 = start.direction_to(end).orthogonal() * width * 0.5
+	var corners := PackedVector2Array([start + normal, end + normal, end - normal, start - normal])
+	canvas.draw_colored_polygon(corners, Color.BLACK)
+	corners.append(corners[0])
+	canvas.draw_polyline(corners, Color.WHITE, 1.0, true)

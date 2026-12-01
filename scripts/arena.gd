@@ -1,7 +1,8 @@
 extends Node2D
 
+signal restart_requested
+
 const LEVELS: Array[String] = ["res://scenes/levels/level_1.tscn", "res://scenes/levels/level_2.tscn", "res://scenes/levels/level_3.tscn"]
-const LEVEL_NAMES: Array[String] = ["FIRST CONTACT / EASY", "CROSSFIRE / MEDIUM", "THE GAUNTLET / HARD"]
 var level_index: int = 0
 var advancing: bool = false
 var advance_timer: Timer
@@ -15,6 +16,10 @@ var advance_timer: Timer
 @export_range(0.05, 1.0, 0.05) var slow_transition_seconds: float = 0.3
 @export_range(0.0, 160.0, 1.0) var minimum_enemy_distance: float = 64.0
 @export_range(0.0, 0.85, 0.05) var swap_dim_strength: float = 0.6
+@export_range(0.05, 1.0, 0.05) var clear_fade_seconds: float = 0.22
+@export_range(1.0, 8.0, 0.25) var clear_hold_seconds: float = 3.5
+@export_range(0.05, 1.0, 0.05) var clear_to_black_seconds: float = 0.35
+@export_range(0.05, 1.0, 0.05) var level_reveal_seconds: float = 0.45
 
 var bodies: Array[ArenaBody] = []
 var player: ArenaBody
@@ -25,6 +30,7 @@ var speed_tween: Tween
 var swap_left: float = 0.0
 var emergency: bool = false
 var finished: bool = false
+var level_cleared: bool = false
 var enemy_motion_frozen: bool = false
 var enemy_attacks_disabled: bool = false
 var wall_rects: Array[Rect2] = []
@@ -35,6 +41,7 @@ var swap_end: Vector2
 
 func _ready() -> void:
 	setup_input()
+	Music.start_gameplay()
 	advance_timer = Timer.new()
 	advance_timer.one_shot = true
 	advance_timer.ignore_time_scale = true
@@ -72,6 +79,7 @@ func load_level(index: int) -> void:
 		survivor.cooldown = 0.0
 	level_index = index
 	finished = false
+	level_cleared = false
 	advancing = false
 	swap_left = 0.0
 	swap_flash = 0.0
@@ -81,7 +89,6 @@ func load_level(index: int) -> void:
 	bodies.clear()
 	wall_rects.clear()
 	$HUD/Outcome.text = ""
-	$HUD/Title.text = "LEVEL %d / 3 — %s" % [index + 1, LEVEL_NAMES[index]]
 	for child: Node in $Bodies.get_children():
 		var body := child as ArenaBody
 		bodies.append(body)
@@ -109,8 +116,8 @@ func load_level(index: int) -> void:
 					blocked = true
 			grid.set_point_solid(Vector2i(x, y), blocked)
 	update_targeting_speed()
-	update_hud()
 	$PlayerCamera.snap_to_player()
+	$HUD/Outcome.reveal_level()
 	queue_redraw()
 
 func _advance_level() -> void:
@@ -139,7 +146,11 @@ func setup_input() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("restart"):
-		get_tree().reload_current_scene()
+		if restart_requested.has_connections():
+			restart_requested.emit()
+		else:
+			get_tree().reload_current_scene()
+		return
 	if finished:
 		return
 	if event is InputEventMouseButton and event.pressed:
@@ -169,7 +180,6 @@ func _process(delta: float) -> void:
 		swap_flash = maxf(0.0, swap_flash - delta)
 		select_target()
 	update_targeting_speed()
-	update_hud()
 	queue_redraw()
 
 func inflict_self_damage() -> bool:
@@ -309,15 +319,18 @@ func _on_body_died(body: ArenaBody) -> void:
 		return
 	if body == player:
 		finished = true
-		$HUD/Outcome.text = "NO BODY LEFT\nPress R to restart"
+		$HUD/Outcome.text = "NO BODY LEFT"
 	elif hostile_count() == 0 and player.health > 0.0:
 		finished = true
+		level_cleared = true
+		$HUD/Outcome.show_clear(level_index < LEVELS.size() - 1)
 		if level_index < LEVELS.size() - 1:
 			advancing = true
-			$HUD/Outcome.text = "LEVEL %d CLEARED\nNext level in 2 seconds…" % [level_index + 1]
-			advance_timer.start(2.0)
+			$HUD/Outcome.text = "CLEARED"
+			# Presentation durations use real time, but still stop during an explicit pause.
+			advance_timer.start(clear_fade_seconds + clear_hold_seconds + clear_to_black_seconds)
 		else:
-			$HUD/Outcome.text = "LEVEL 3 CLEARED — YOU WIN!\nPress R to play again"
+			$HUD/Outcome.text = "CLEARED"
 	select_target()
 	update_targeting_speed()
 
@@ -327,18 +340,6 @@ func hostile_count() -> int:
 		if body.alive and body != player:
 			count += 1
 	return count
-
-func update_hud() -> void:
-	$HUD/Status.text = "BODY %d / %d HP     HOSTILES %d     WEAPON: %s" % [ceili(player.health), ceili(player.max_health), hostile_count(), "GUN" if player.has_gun else "FISTS"]
-	$HUD/DevStatus.text = "DEV:  L — enemy movement: %s     K — enemy attacks: %s" % ["FROZEN" if enemy_motion_frozen else "ON", "OFF" if enemy_attacks_disabled else "ON"]
-	if finished:
-		$HUD/Hint.text = "Level cleared — advancing automatically…" if advancing else "Run complete."
-	elif swap_left > 0.0:
-		var mode: String = "EMERGENCY" if emergency else "NORMAL"
-		var target_text: String = "%s (%d HP)" % [selected.name, ceili(selected.health)] if is_instance_valid(selected) else "no eligible target"
-		$HUD/Hint.text = "SWAP %.1fs / %s — %s — Wheel: choose / RMB or E: swap%s" % [swap_left, mode, target_text, " / SLOW" if targeting_slowed else ""]
-	else:
-		$HUD/Hint.text = "SWAP CLOSED — punch to taint; take a hit to open a window, or press Q for an emergency escape."
 
 func _draw() -> void:
 	draw_rect(Rect2(40, 136, 1072, 520), Color("101d26"))
