@@ -66,6 +66,12 @@ roguelike built around body swapping and inherited weapons.
 
 ## Implementation
 
+- Movement uses quick player acceleration, stronger braking, and responsive
+  turns; enemies accelerate and steer more gradually. Export timing values
+  on Body. Keep mouse aiming immediate and movement on simulation time.
+- Apply enemy spacing after steering. Dev freeze stops movement immediately;
+  changing occupants clears velocity to avoid inheriting old movement intent.
+
 - Use Godot 4 and typed GDScript unless the user chooses otherwise.
 - Prefer small scenes and scripts with one clear responsibility. Use signals
   for cross-scene events; avoid speculative frameworks and unnecessary autoloads.

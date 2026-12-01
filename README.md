@@ -174,6 +174,18 @@ Bullets, corpses, and swap windows are cleared between levels. Dev toggles and
 music persist. Clearing level 3 displays the final win message. Death ends the
 run; R starts a fresh run at level 1 with fists and full health.
 
+## Movement feel
+
+Body scenes expose a **Movement feel** inspector group. Times are simulation
+seconds: player acceleration 0.12, braking 0.07, turning 0.08; enemy
+acceleration 0.25, braking 0.12, turning 0.20. Smaller values respond faster.
+Reversals brake before accelerating in the opposite direction. Stopping
+finishes completely without endless sliding. Mouse aiming stays immediate.
+Movement follows gameplay slow motion; camera easing still uses real time.
+Enemy spacing is applied after steering, and L freezes enemies immediately.
+Swapping clears movement momentum so the previous occupant's motion does
+not carry into the new controls. Attack timing and melee visuals are unchanged.
+
 ## Camera
 
 Receiving damage from an attack alerts an enemy even beyond its sensing radius.

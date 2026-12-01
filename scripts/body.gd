@@ -10,6 +10,15 @@ signal died(body: ArenaBody)
 @export var player_controlled: bool = false
 @export var player_speed: float = 230.0
 @export var enemy_speed: float = 110.0
+@export_range(0.05, 0.5, 0.01) var damage_flash_seconds: float = 0.12
+@export_group("Movement feel")
+@export_range(0.01, 1.0, 0.01) var player_acceleration_seconds: float = 0.12
+@export_range(0.01, 1.0, 0.01) var player_braking_seconds: float = 0.07
+@export_range(0.01, 1.0, 0.01) var player_turn_seconds: float = 0.08
+@export_range(0.01, 1.0, 0.01) var enemy_acceleration_seconds: float = 0.25
+@export_range(0.01, 1.0, 0.01) var enemy_braking_seconds: float = 0.12
+@export_range(0.01, 1.0, 0.01) var enemy_turn_seconds: float = 0.2
+@export_group("")
 @export var punch_range: float = 68.0
 @export var player_damage: float = 34.0
 @export var enemy_damage: float = 20.0
@@ -45,10 +54,18 @@ var arena: Node2D
 func _ready() -> void:
 	health = max_health
 
+func _process(delta: float) -> void:
+	if flash_left > 0.0:
+		# Keep the hit readable but brief even during swap slow motion.
+		flash_left = maxf(0.0, flash_left - delta / maxf(Engine.time_scale, 0.001))
+		queue_redraw()
+
+func damage_tint(base: Color) -> Color:
+	return base.lerp(Color("ff4545"), clampf(flash_left / damage_flash_seconds, 0.0, 1.0))
+
 func _physics_process(delta: float) -> void:
 	if not alive or arena == null or arena.finished:
 		return
-	flash_left = maxf(0.0, flash_left - delta)
 	punch_flash = maxf(0.0, punch_flash - delta)
 	shot_flash = maxf(0.0, shot_flash - delta)
 	cooldown = maxf(0.0, cooldown - delta)
@@ -59,7 +76,7 @@ func _physics_process(delta: float) -> void:
 			return
 	if player_controlled:
 		facing = global_position.direction_to(get_global_mouse_position())
-		velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * player_speed
+		update_player_movement(Input.get_vector("move_left", "move_right", "move_up", "move_down"), delta)
 		if Input.is_action_pressed("punch") and cooldown <= 0.0:
 			attack()
 	else:
@@ -71,6 +88,39 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func update_enemy(delta: float) -> void:
+	var previous_velocity: Vector2 = velocity
+	choose_enemy_velocity(delta)
+	var desired_velocity: Vector2 = velocity
+	velocity = previous_velocity
+	if arena.enemy_motion_frozen:
+		velocity = Vector2.ZERO
+	else:
+		velocity = steer_velocity(desired_velocity, delta, enemy_speed, enemy_acceleration_seconds, enemy_braking_seconds, enemy_turn_seconds)
+
+func update_player_movement(direction: Vector2, delta: float) -> void:
+	velocity = steer_velocity(direction.limit_length() * player_speed, delta, player_speed, player_acceleration_seconds, player_braking_seconds, player_turn_seconds)
+
+func steer_velocity(desired: Vector2, delta: float, speed: float, acceleration: float, braking: float, turning: float) -> Vector2:
+	# All movement uses simulation seconds, so acceleration follows slow motion.
+	if desired.is_zero_approx():
+		return velocity.move_toward(Vector2.ZERO, speed * delta / maxf(braking, 0.001))
+	var current: Vector2 = velocity
+	if current.dot(desired) < 0.0:
+		# Consume braking time first, then use any remaining time to accelerate
+		# in the new direction. Large steps cannot skip the reversal behavior.
+		var stop_time: float = current.length() * maxf(braking, 0.001) / maxf(speed, 0.001)
+		if delta <= stop_time:
+			return current.move_toward(Vector2.ZERO, speed * delta / maxf(braking, 0.001))
+		delta -= stop_time
+		current = Vector2.ZERO
+	var response: float = acceleration
+	if not current.is_zero_approx() and current.normalized().dot(desired.normalized()) < 0.99:
+		response = turning
+	elif desired.length_squared() < current.length_squared():
+		response = braking
+	return current.move_toward(desired, speed * delta / maxf(response, 0.001)).limit_length(speed)
+
+func choose_enemy_velocity(delta: float) -> void:
 	velocity = Vector2.ZERO
 	var target: ArenaBody = arena.player
 	if not is_instance_valid(target) or not target.alive:
@@ -203,7 +253,8 @@ func take_damage(amount: float, attacker: ArenaBody) -> void:
 		aggro = true
 		path_left = 0.0
 	health = maxf(0.0, health - amount)
-	flash_left = 0.16
+	if amount > 0.0:
+		flash_left = damage_flash_seconds
 	damaged.emit(self, attacker)
 	if health <= 0.0:
 		if player_controlled:
@@ -216,6 +267,7 @@ func take_damage(amount: float, attacker: ArenaBody) -> void:
 
 func set_controlled(value: bool) -> void:
 	player_controlled = value
+	velocity = Vector2.ZERO
 	aggro = false
 	windup_left = 0.0
 	route.clear()
@@ -239,7 +291,7 @@ func _draw() -> void:
 # The focus overlay redraws only these visuals, never a second physics body.
 func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 	if not alive:
-		var corpse_color := Color.WHITE if outline_only else Color("43505a")
+		var corpse_color: Color = damage_tint(Color.WHITE if outline_only else Color("43505a"))
 		canvas.draw_line(Vector2(-8, -8), Vector2(8, 8), corpse_color, 3.0)
 		canvas.draw_line(Vector2(8, -8), Vector2(-8, 8), corpse_color, 3.0)
 		return
@@ -249,8 +301,7 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 	var tint := Color("70efd0") if player_controlled else Color("d7dee5")
 	if not player_controlled and health < max_health:
 		tint = Color("efac70")
-	if flash_left > 0.0:
-		tint = Color.WHITE
+	tint = damage_tint(tint)
 	canvas.draw_circle(Vector2.ZERO, 15.0, tint)
 	canvas.draw_line(facing * 9.0, facing * 23.0, Color("14232b"), 5.0)
 	if has_gun:
@@ -277,7 +328,7 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 
 func draw_outline_visuals(canvas: CanvasItem) -> void:
 	canvas.draw_circle(Vector2.ZERO, 15.0, Color.BLACK)
-	canvas.draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 48, Color.WHITE, 1.0, true)
+	canvas.draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 48, damage_tint(Color.WHITE), 1.0, true)
 	draw_outlined_segment(canvas, facing * 9.0, facing * 23.0, 5.0)
 	if has_gun:
 		draw_outlined_segment(canvas, facing * 12.0, facing * 34.0, 7.0)

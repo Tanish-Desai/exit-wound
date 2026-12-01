@@ -538,6 +538,67 @@ func run() -> void:
 	check(target.velocity.length() > 0.0, "Damaged enemies must start pursuing the player")
 	check(target.windup_left == 0.0 and not target.can_engage_with_gun(), "Damage alerts must not bypass gunner firing range or visibility restrictions")
 
+	await fresh_arena()
+	old = arena.player
+	old.update_player_movement(Vector2.RIGHT, 1.0 / 60.0)
+	check(old.velocity.x > 0.0 and old.velocity.x < old.player_speed, "Player input must start moving immediately without snapping to full speed")
+	old.velocity = Vector2.ZERO
+	old.update_player_movement(Vector2.RIGHT, old.player_acceleration_seconds)
+	check(is_equal_approx(old.velocity.x, old.player_speed), "Player should reach full speed in the exported acceleration time")
+	old.update_player_movement(Vector2.ZERO, old.player_braking_seconds * 0.5)
+	check(is_equal_approx(old.velocity.x, old.player_speed * 0.5), "Player release should brake rather than stop instantly")
+	old.update_player_movement(Vector2.ZERO, old.player_braking_seconds * 0.5)
+	check(old.velocity.is_zero_approx(), "Braking should finish without perpetual sliding")
+	old.velocity = Vector2.RIGHT * old.player_speed
+	old.update_player_movement(Vector2.LEFT, old.player_braking_seconds * 0.5)
+	check(old.velocity.x > 0.0 and old.velocity.x < old.player_speed, "Reversals should brake existing momentum first")
+	old.update_player_movement(Vector2.LEFT, old.player_braking_seconds * 0.5 + old.player_acceleration_seconds)
+	check(is_equal_approx(old.velocity.x, -old.player_speed), "Reversals must accelerate fully in the new direction")
+	old.velocity = Vector2.RIGHT * old.player_speed
+	old.update_player_movement(Vector2.DOWN, old.player_turn_seconds)
+	check(old.velocity.y > 0.0 and old.velocity.length() <= old.player_speed, "Turning should respond promptly without boosting speed")
+	old.velocity = Vector2.ZERO
+	old.update_player_movement(Vector2.ONE.normalized(), old.player_acceleration_seconds)
+	check(is_equal_approx(old.velocity.length(), old.player_speed), "Diagonal input must not increase maximum speed")
+	old.velocity = Vector2.ZERO
+	for frame: int in range(3):
+		old.update_player_movement(Vector2.RIGHT, 1.0 / 60.0)
+	var sixty_fps: Vector2 = old.velocity
+	old.velocity = Vector2.ZERO
+	for frame: int in range(6):
+		old.update_player_movement(Vector2.RIGHT, 1.0 / 120.0)
+	check(old.velocity.is_equal_approx(sixty_fps), "Acceleration should be consistent across physics tick rates")
+	old.velocity = Vector2.ZERO
+	old.update_player_movement(Vector2.RIGHT, 0.01 * 0.25)
+	check(old.velocity.x < sixty_fps.x, "Slow motion should scale acceleration with simulation delta")
+	old.set_controlled(false)
+	check(old.velocity == Vector2.ZERO, "Control changes must clear the previous occupant's movement input")
+	old.set_controlled(true)
+	target = arena.bodies[1]
+	target.aggro = true
+	target.update_enemy(0.01)
+	check(target.velocity.length() > 0.0 and target.velocity.length() < target.enemy_speed, "Enemy steering should accelerate smoothly")
+	target.velocity = Vector2.RIGHT * target.enemy_speed
+	target.windup_left = 0.5
+	target.update_enemy(0.01)
+	check(target.velocity.x > 0.0 and target.velocity.x < target.enemy_speed, "Enemy attacks should brake movement smoothly")
+	arena.enemy_motion_frozen = true
+	target.update_enemy(0.01)
+	check(target.velocity.is_zero_approx(), "The dev freeze must stop enemies immediately despite momentum")
+
+	await fresh_arena()
+	old = arena.player
+	target = arena.bodies[1]
+	old.take_damage(4.0, null)
+	target.take_damage(4.0, old)
+	check(old.damage_tint(Color.WHITE).is_equal_approx(Color("ff4545")) and target.damage_tint(Color.WHITE).is_equal_approx(Color("ff4545")), "Damage must flash both player and enemy red")
+	old._process(old.damage_flash_seconds * 0.5)
+	check(old.damage_tint(Color.WHITE).is_equal_approx(Color.WHITE.lerp(Color("ff4545"), 0.5)), "Hit flash must fade quickly back to normal")
+	Engine.time_scale = 0.25
+	old._process(old.damage_flash_seconds * 0.5 * 0.25)
+	check(old.flash_left == 0.0 and old.damage_tint(Color.WHITE) == Color.WHITE, "Hit flashes must finish in real time during slow motion")
+	Engine.time_scale = 1.0
+
 	print("Core prototype: %d checks, %d failures" % [checks, failures])
 	arena.queue_free()
 	await process_frame
