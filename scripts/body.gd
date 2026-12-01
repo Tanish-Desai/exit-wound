@@ -24,6 +24,7 @@ signal died(body: ArenaBody)
 @export var enemy_damage: float = 20.0
 @export var enemy_windup: float = 0.42
 @export var has_gun: bool = false
+@export_flags("Alpha", "Beta", "Gamma") var key_mask: int = 0
 @export var gun_damage: float = 25.0
 @export var gun_range: float = 500.0
 @export var gun_windup: float = 0.75
@@ -325,6 +326,13 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 	canvas.draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), tint)
 	if fatal_left >= 0.0:
 		canvas.draw_arc(Vector2.ZERO, 25.0, 0, TAU, 32, Color("efac70"), 2.0)
+	var key_count: int = 0
+	for key_id: int in range(3):
+		if key_mask & (1 << key_id):
+			LevelKey.draw_icon(canvas, Vector2(-9, -49 - key_count * 19), key_id, 0.8)
+			var font: Font = ThemeDB.fallback_font
+			canvas.draw_string(font, Vector2(-5, -57 - key_count * 19), ["α", "β", "γ"][key_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LevelKey.COLORS[key_id])
+			key_count += 1
 
 func draw_outline_visuals(canvas: CanvasItem) -> void:
 	canvas.draw_circle(Vector2.ZERO, 15.0, Color.BLACK)

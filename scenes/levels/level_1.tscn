@@ -1,72 +1,154 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/body.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/body.tscn" id="body"]
+[ext_resource type="Script" path="res://scripts/key_gate.gd" id="gate"]
+[ext_resource type="Script" path="res://scripts/level_exit.gd" id="exit"]
 
-[sub_resource type="RectangleShape2D" id="Horizontal"]
+[sub_resource type="RectangleShape2D" id="North"]
 size = Vector2(1120, 24)
 
-[sub_resource type="RectangleShape2D" id="Vertical"]
+[sub_resource type="RectangleShape2D" id="South"]
+size = Vector2(1120, 24)
+
+[sub_resource type="RectangleShape2D" id="West"]
 size = Vector2(24, 536)
 
-[sub_resource type="RectangleShape2D" id="Pillar"]
-size = Vector2(64, 192)
+[sub_resource type="RectangleShape2D" id="East"]
+size = Vector2(24, 536)
 
-[sub_resource type="RectangleShape2D" id="Bench"]
-size = Vector2(160, 32)
+[sub_resource type="RectangleShape2D" id="StartCover"]
+size = Vector2(32, 128)
 
-[sub_resource type="RectangleShape2D" id="SmallPillar"]
-size = Vector2(64, 96)
+[sub_resource type="RectangleShape2D" id="SecondCover"]
+size = Vector2(96, 32)
+
+[sub_resource type="RectangleShape2D" id="ThirdCover"]
+size = Vector2(32, 128)
+
+[sub_resource type="RectangleShape2D" id="AlphaNorth"]
+size = Vector2(24, 88)
+
+[sub_resource type="RectangleShape2D" id="AlphaSouth"]
+size = Vector2(24, 336)
+
+[sub_resource type="RectangleShape2D" id="BetaNorth"]
+size = Vector2(24, 312)
+
+[sub_resource type="RectangleShape2D" id="BetaSouth"]
+size = Vector2(24, 112)
+
+[sub_resource type="RectangleShape2D" id="GammaNorth"]
+size = Vector2(24, 88)
+
+[sub_resource type="RectangleShape2D" id="GammaSouth"]
+size = Vector2(24, 336)
 
 [node name="Layout" type="Node2D"]
 
-[node name="Walls" type="StaticBody2D" parent="." unique_id=1775567441]
+[node name="Walls" type="StaticBody2D" parent="."]
 collision_mask = 2
 
-[node name="North" type="CollisionShape2D" parent="Walls" unique_id=1683897452]
+[node name="North" type="CollisionShape2D" parent="Walls"]
 position = Vector2(576, 124)
-shape = SubResource("Horizontal")
+shape = SubResource("North")
 
-[node name="South" type="CollisionShape2D" parent="Walls" unique_id=1457540115]
+[node name="South" type="CollisionShape2D" parent="Walls"]
 position = Vector2(576, 668)
-shape = SubResource("Horizontal")
+shape = SubResource("South")
 
-[node name="West" type="CollisionShape2D" parent="Walls" unique_id=2091129077]
+[node name="West" type="CollisionShape2D" parent="Walls"]
 position = Vector2(28, 396)
-shape = SubResource("Vertical")
+shape = SubResource("West")
 
-[node name="East" type="CollisionShape2D" parent="Walls" unique_id=1043213453]
+[node name="East" type="CollisionShape2D" parent="Walls"]
 position = Vector2(1124, 396)
-shape = SubResource("Vertical")
+shape = SubResource("East")
 
-[node name="CentralPillar" type="CollisionShape2D" parent="Walls" unique_id=442836288]
+[node name="StartCover" type="CollisionShape2D" parent="Walls"]
+position = Vector2(192, 336)
+shape = SubResource("StartCover")
+
+[node name="SecondCover" type="CollisionShape2D" parent="Walls"]
 position = Vector2(480, 352)
-shape = SubResource("Pillar")
+shape = SubResource("SecondCover")
 
-[node name="Bench" type="CollisionShape2D" parent="Walls" unique_id=1525061499]
-position = Vector2(784, 496)
-shape = SubResource("Bench")
+[node name="ThirdCover" type="CollisionShape2D" parent="Walls"]
+position = Vector2(736, 448)
+shape = SubResource("ThirdCover")
 
-[node name="SmallPillar" type="CollisionShape2D" parent="Walls" unique_id=786103626]
-position = Vector2(800, 240)
-shape = SubResource("SmallPillar")
+[node name="SealedWalls" type="StaticBody2D" parent="."]
+collision_mask = 2
 
-[node name="Bodies" type="Node2D" parent="." unique_id=1451256978]
+[node name="AlphaNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(352, 180)
+shape = SubResource("AlphaNorth")
 
-[node name="PlayerBody" parent="Bodies" unique_id=502101787 instance=ExtResource("2")]
-position = Vector2(192, 384)
+[node name="AlphaSouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(352, 488)
+shape = SubResource("AlphaSouth")
+
+[node name="BetaNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(608, 292)
+shape = SubResource("BetaNorth")
+
+[node name="BetaSouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(608, 600)
+shape = SubResource("BetaSouth")
+
+[node name="GammaNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(864, 180)
+shape = SubResource("GammaNorth")
+
+[node name="GammaSouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(864, 488)
+shape = SubResource("GammaSouth")
+
+[node name="Gates" type="Node2D" parent="."]
+
+[node name="Alpha" type="StaticBody2D" parent="Gates"]
+position = Vector2(352, 272)
+script = ExtResource("gate")
+key_id = 0
+gate_size = Vector2(24, 96)
+
+[node name="Beta" type="StaticBody2D" parent="Gates"]
+position = Vector2(608, 496)
+script = ExtResource("gate")
+key_id = 1
+gate_size = Vector2(24, 96)
+
+[node name="Gamma" type="StaticBody2D" parent="Gates"]
+position = Vector2(864, 272)
+script = ExtResource("gate")
+key_id = 2
+gate_size = Vector2(24, 96)
+
+[node name="Exit" type="Node2D" parent="."]
+position = Vector2(1032, 240)
+script = ExtResource("exit")
+
+[node name="Bodies" type="Node2D" parent="."]
+
+[node name="PlayerBody" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(144, 528)
 player_controlled = true
 
-[node name="EnemyA" parent="Bodies" unique_id=505409760 instance=ExtResource("2")]
-position = Vector2(352, 256)
+[node name="Enemy1" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(256, 208)
+has_gun = false
+key_mask = 1
 
-[node name="EnemyB" parent="Bodies" unique_id=1326949506 instance=ExtResource("2")]
-position = Vector2(624, 384)
+[node name="Enemy2" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(512, 544)
 has_gun = true
+key_mask = 2
 
-[node name="EnemyC" parent="Bodies" unique_id=630457512 instance=ExtResource("2")]
-position = Vector2(960, 224)
+[node name="Enemy3" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(768, 208)
+has_gun = false
+key_mask = 4
 
-[node name="EnemyD" parent="Bodies" unique_id=778494287 instance=ExtResource("2")]
-position = Vector2(960, 576)
+[node name="Enemy4" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1008, 544)
 has_gun = true
-
+key_mask = 0

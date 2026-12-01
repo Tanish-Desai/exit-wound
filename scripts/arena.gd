@@ -3,6 +3,7 @@ extends Node2D
 signal restart_requested
 
 const LEVELS: Array[String] = ["res://scenes/levels/level_1.tscn", "res://scenes/levels/level_2.tscn", "res://scenes/levels/level_3.tscn"]
+@export var level_scenes: Array[PackedScene] = [preload(LEVELS[0]), preload(LEVELS[1]), preload(LEVELS[2])]
 var level_index: int = 0
 var advancing: bool = false
 var advance_timer: Timer
@@ -34,6 +35,12 @@ var level_cleared: bool = false
 var enemy_motion_frozen: bool = false
 var enemy_attacks_disabled: bool = false
 var wall_rects: Array[Rect2] = []
+var normal_wall_rects: Array[Rect2] = []
+var sealed_wall_rects: Array[Rect2] = []
+var swap_blockers: Array[Rect2] = []
+var gates: Array[KeyGate] = []
+var opened_keys: int = 0
+var level_exit: LevelExit
 var grid := AStarGrid2D.new()
 var swap_flash: float = 0.0
 var swap_from: Vector2
@@ -50,10 +57,11 @@ func _ready() -> void:
 	load_level(0)
 
 func load_level(index: int) -> void:
+	advance_timer.stop()
 	var survivor: ArenaBody = player
 	if is_instance_valid(survivor):
 		survivor.get_parent().remove_child(survivor)
-	for node_name: String in ["Walls", "Bodies"]:
+	for node_name: String in ["Walls", "SealedWalls", "Gates", "Exit", "Bodies"]:
 		var previous: Node = get_node_or_null(node_name)
 		if previous != null:
 			remove_child(previous)
@@ -61,7 +69,7 @@ func load_level(index: int) -> void:
 	for bullet: Node in get_tree().get_nodes_in_group("bullets"):
 		if bullet.get_parent() == self:
 			bullet.queue_free()
-	var layout: Node2D = load(LEVELS[index]).instantiate()
+	var layout: Node2D = level_scenes[index].instantiate()
 	for descendant: Node in layout.find_children("*", "", true, false):
 		descendant.owner = null
 	for child: Node in layout.get_children():
@@ -77,6 +85,8 @@ func load_level(index: int) -> void:
 		survivor.velocity = Vector2.ZERO
 		survivor.windup_left = 0.0
 		survivor.cooldown = 0.0
+		# Keys and gates belong to the current level, unlike health and weapons.
+		survivor.key_mask = 0
 	level_index = index
 	finished = false
 	level_cleared = false
@@ -87,7 +97,10 @@ func load_level(index: int) -> void:
 	wheel_selection = false
 	emergency = false
 	bodies.clear()
-	wall_rects.clear()
+	normal_wall_rects.clear()
+	sealed_wall_rects.clear()
+	gates.clear()
+	opened_keys = 0
 	$HUD/Outcome.text = ""
 	for child: Node in $Bodies.get_children():
 		var body := child as ArenaBody
@@ -101,7 +114,32 @@ func load_level(index: int) -> void:
 	for node: Node in $Walls.get_children():
 		var collider := node as CollisionShape2D
 		var shape := collider.shape as RectangleShape2D
-		wall_rects.append(Rect2(collider.position - shape.size / 2.0, shape.size))
+		normal_wall_rects.append(Rect2(collider.global_position - shape.size / 2.0, shape.size))
+	var sealed_walls: Node = get_node_or_null("SealedWalls")
+	if sealed_walls != null:
+		for node: Node in sealed_walls.get_children():
+			var collider := node as CollisionShape2D
+			var shape := collider.shape as RectangleShape2D
+			sealed_wall_rects.append(Rect2(collider.global_position - shape.size / 2.0, shape.size))
+	var gate_container: Node = get_node_or_null("Gates")
+	if gate_container != null:
+		for gate: KeyGate in gate_container.get_children():
+			gates.append(gate)
+			gate.unlocked.connect(_on_gate_unlocked)
+	level_exit = get_node_or_null("Exit") as LevelExit
+	rebuild_navigation()
+	update_targeting_speed()
+	$PlayerCamera.snap_to_player()
+	$HUD/Outcome.reveal_level()
+	queue_redraw()
+
+func rebuild_navigation() -> void:
+	wall_rects.assign(normal_wall_rects + sealed_wall_rects)
+	swap_blockers.assign(sealed_wall_rects)
+	for gate: KeyGate in gates:
+		if not gate.opened:
+			wall_rects.append(gate.world_rect())
+			swap_blockers.append(gate.world_rect())
 	grid.region = Rect2i(0, 0, 36, 24)
 	grid.cell_size = Vector2(32, 32)
 	grid.offset = Vector2(16, 16)
@@ -115,10 +153,49 @@ func load_level(index: int) -> void:
 				if wall.grow(16.0).has_point(point):
 					blocked = true
 			grid.set_point_solid(Vector2i(x, y), blocked)
+	for body: ArenaBody in bodies:
+		body.route.clear()
+		body.path_left = 0.0
+
+func _on_gate_unlocked(gate: KeyGate) -> void:
+	opened_keys |= 1 << gate.key_id
+	rebuild_navigation()
+	if is_instance_valid(level_exit):
+		level_exit.set_active(opened_keys == LevelKey.ALL)
+	select_target()
 	update_targeting_speed()
-	$PlayerCamera.snap_to_player()
-	$HUD/Outcome.reveal_level()
 	queue_redraw()
+
+func _physics_process(_delta: float) -> void:
+	update_objectives()
+
+func update_objectives() -> void:
+	if finished or not is_instance_valid(player) or not player.alive or player.health <= 0.0:
+		return
+	for gate: KeyGate in gates:
+		if gate.can_reach(player) and has_clear_swap_path(player.global_position, gate.global_position, gate):
+			gate.try_unlock(player)
+	if opened_keys == LevelKey.ALL and is_instance_valid(level_exit) and level_exit.contains_body(player):
+		clear_level()
+
+func has_clear_swap_path(start: Vector2, end: Vector2, ignored_gate: KeyGate = null) -> bool:
+	# Test only sealed geometry. Ordinary cover deliberately remains permeable.
+	for wall: Rect2 in sealed_wall_rects:
+		if segment_crosses_rect(start, end, wall):
+			return false
+	for gate: KeyGate in gates:
+		if gate != ignored_gate and not gate.opened and segment_crosses_rect(start, end, gate.world_rect()):
+			return false
+	return true
+
+func segment_crosses_rect(start: Vector2, end: Vector2, rect: Rect2) -> bool:
+	if rect.has_point(start) or rect.has_point(end):
+		return true
+	var corners := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y), rect.position])
+	for edge: int in range(4):
+		if Geometry2D.segment_intersects_segment(start, end, corners[edge], corners[edge + 1]) != null:
+			return true
+	return false
 
 func _advance_level() -> void:
 	if advancing and is_instance_valid(player) and player.alive:
@@ -209,7 +286,7 @@ func can_swap(target: ArenaBody) -> bool:
 	if target == player or not target.alive or target.health <= 0.0:
 		return false
 	var reach: float = emergency_range if emergency else normal_range
-	return player.global_position.distance_to(target.global_position) <= reach
+	return player.global_position.distance_to(target.global_position) <= reach and has_clear_swap_path(player.global_position, target.global_position)
 
 func swap_to(target: ArenaBody) -> bool:
 	if not can_swap(target):
@@ -320,18 +397,29 @@ func _on_body_died(body: ArenaBody) -> void:
 	if body == player:
 		finished = true
 		$HUD/Outcome.text = "NO BODY LEFT"
-	elif hostile_count() == 0 and player.health > 0.0:
-		finished = true
-		level_cleared = true
-		$HUD/Outcome.show_clear(level_index < LEVELS.size() - 1)
-		if level_index < LEVELS.size() - 1:
-			advancing = true
-			$HUD/Outcome.text = "CLEARED"
-			# Presentation durations use real time, but still stop during an explicit pause.
-			advance_timer.start(clear_fade_seconds + clear_hold_seconds + clear_to_black_seconds)
-		else:
-			$HUD/Outcome.text = "CLEARED"
+	elif body.key_mask != 0 and is_instance_valid(player) and player.alive:
+		# Even an abandoned carrier's fatal countdown must not destroy a level key.
+		player.key_mask |= body.key_mask
+		body.key_mask = 0
+		player.queue_redraw()
 	select_target()
+	update_targeting_speed()
+
+func clear_level() -> void:
+	if finished:
+		return
+	finished = true
+	level_cleared = true
+	advancing = level_index < level_scenes.size() - 1
+	swap_left = 0.0
+	selected = null
+	wheel_selection = false
+	emergency = false
+	$HUD/Outcome.text = "CLEARED"
+	$HUD/Outcome.show_clear(advancing)
+	if advancing:
+		# Presentation durations use real time, but still stop during an explicit pause.
+		advance_timer.start(clear_fade_seconds + clear_hold_seconds + clear_to_black_seconds)
 	update_targeting_speed()
 
 func hostile_count() -> int:
@@ -347,9 +435,18 @@ func _draw() -> void:
 		draw_line(Vector2(x, 136), Vector2(x, 656), Color("182832"))
 	for y: int in range(144, 656, 32):
 		draw_line(Vector2(40, y), Vector2(1112, y), Color("182832"))
-	for rect: Rect2 in wall_rects:
+	for rect: Rect2 in normal_wall_rects:
 		draw_rect(rect, Color("334650"))
 		draw_rect(rect, Color("52616a"), false, 1.0)
+	for rect: Rect2 in sealed_wall_rects:
+		draw_rect(rect, Color("222435"))
+		draw_rect(rect, Color("a397bf"), false, 2.0)
+		if rect.size.y > rect.size.x:
+			for y: int in range(int(rect.position.y + 8), int(rect.end.y - 4), 16):
+				draw_line(Vector2(rect.position.x + 4, y), Vector2(rect.end.x - 4, y + 6), Color("655d7c"), 2.0)
+		else:
+			for x: int in range(int(rect.position.x + 8), int(rect.end.x - 4), 16):
+				draw_line(Vector2(x, rect.position.y + 4), Vector2(x + 6, rect.end.y - 4), Color("655d7c"), 2.0)
 	if not is_instance_valid(player) or finished:
 		return
 	if swap_left > 0.0:

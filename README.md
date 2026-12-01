@@ -35,7 +35,8 @@ or plugins are required.
 
 The two dev toggles are independent, leave player controls active, and reset
 on restart. Keybindings and swap instructions live under **Show Controls** in
-the start and pause menus; gameplay has no persistent status text.
+the start and pause menus. A compact objective panel tracks the three gates
+and keys carried by the current body; a bottom hint explains the next step.
 
 Both menus offer **Start Game** and **Show Controls**. The pause menu also offers
 **Resume**; Start Game begins a fresh run. Pausing freezes combat, swap/fatal
@@ -59,11 +60,13 @@ window to swap with a tainted enemy within 230 pixels.
 Full-health enemies, both melee and gunners, are eligible during any open
 swap window, entering player control at 50% maximum health. Tainted bodies
 keep their existing health. Range and window requirements still apply.
-Swaps ignore walls; punches do not. Each window allows one exchange of occupants. Bodies retain
-their position, health, and fatal countdown.
+Swaps ignore ordinary walls. Violet hatched **sealed walls** and closed colored
+gates block swapping, movement, attacks, and enemy sight. Each window allows
+one exchange of occupants. Bodies retain their position, health, keys, and
+fatal countdown.
 
 With eligible targets in an open swap window, the simulation slows to 25%
-speed to give time to choose. Target selection ignores walls and cycles in
+speed to give time to choose. Target selection ignores ordinary walls and cycles in
 stable scene order, wrapping in either direction. Ineligible targets are
 skipped. If a selected target dies or leaves range, targeting falls back to
 the mouse. Normal speed returns on swap, expiry, no eligible targets, death,
@@ -88,7 +91,8 @@ one last escape window. Repeating Q cannot reset that countdown.
 A lethal enemy hit grants the ordinary last-chance window before player death.
 If the player escapes a zero-health body, it dies immediately. If an enemy
 inherits a body with an active self-damage countdown, it dies when that countdown
-expires. Clear all hostile occupants to win; the player-controlled body survives.
+expires. Open all three colored gates and reach the exit to clear a level;
+surviving enemies can be left behind.
 
 The 4-HP self-damage cost and lethal-hit grace are prototype tuning choices.
 Damage cost, timing, range, movement speeds, and punch values are exported in the inspector.
@@ -121,6 +125,9 @@ disables enemy firing. Gunfire follows swap slow motion like melee combat.
 - `scenes/body.tscn`: reusable physical body and collision shape.
 - `scripts/arena.gd`: encounter state, targeting, swaps, grid routes, and input.
 - `scripts/body.gd`: body health, movement, punch telegraph, and control behavior.
+- `scripts/key_gate.gd`, `level_key.gd`, `level_exit.gd`: body keys, colored locks, and exit.
+- `scripts/barrier_fog.gd`, `shaders/barrier_fog.gdshader`: cloudy visibility beyond sealed barriers.
+- `scripts/objective_hud.gd`: current-body key state, gate progress, and contextual hint.
 
 ## Checks
 
@@ -130,14 +137,24 @@ Import before running the regression script on a fresh checkout:
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script res://tests/core_test.gd
 godot --headless --path . --script res://tests/menu_test.gd
+godot --headless --path . --script res://tests/objective_test.gd
 ```
 
 The regression script checks combat, swap eligibility and window expiry,
 wall-independent swapping, occupant/body state, emergency penalties, fatal
-countdowns, defeat, and room clear. Combat feel still needs hands-on playtesting.
+countdowns, defeat, and exit progression. The combat checks use the original
+arena as an isolated fixture; objective checks solve all three current layouts.
+Combat feel still needs hands-on playtesting.
 The menu checks cover startup, controls navigation, pause/resume, restarting,
 paused level advancement, the swap indicator's fade checkpoints, clear-screen
 font weight/opacity, and music playback/filter routing.
+The objective checks cover possession versus killing, keys remaining with
+bodies, fatal carrier recovery, wrong-color locks, physical gate collision,
+sealed versus ordinary wall swaps, reachable key order, exits with surviving
+enemies, and state reset between levels. A continuous movement check traverses
+all three levels without killing anyone, with enemy movement and attacks frozen.
+Run without `--headless` and append
+`-- --screenshots` to capture fog and key-marker comparisons in `/tmp`.
 
 ## Levels
 
@@ -151,17 +168,41 @@ it does not teleport bodies or override the L freeze toggle.
 During swap slow motion, the screen dims while the player and selected body
 remain at normal brightness. Dimming follows the linear speed ramp in and out.
 Tune `swap_dim_strength` on Arena (default 0.6). Mouse-wheel selection still
-works through walls.
+works through ordinary walls; sealed barriers and closed gates exclude targets.
 
-1. **First Contact / Easy:** original open arena, 4 enemies (2 gunners).
-2. **Crossfire / Medium:** additional wall cover and tighter approaches,
-   6 enemies (3 gunners).
-3. **The Gauntlet / Hard:** staggered wall corridors and crossfire angles,
-   8 enemies (4 gunners).
+1. **First Contact:** 4 enemies (2 gunners); staggered gates through four
+   chambers introduce possession and key collection.
+2. **Crossfire:** 6 enemies (3 gunners); alternating gate positions and cover
+   change the route through the chambers.
+3. **The Gauntlet:** 8 enemies (4 gunners); a clockwise route through four
+   chambers ends back in the upper-left chamber.
 
-All obstacles are walls.
-Eliminate all hostiles to fade into **CLEARED** over 0.22 seconds, hold it for
-3.5 seconds, then fade to black over 0.35 seconds. The next level loads under
+Each level has exactly three keys: **Alpha / red**, **Beta / blue**, and
+**Gamma / yellow**. Colored key icons and Greek letters identify their carriers;
+either melee bodies or gunners can hold them. Kill a carrier to transfer all its
+keys to the current body, or possess it to use its key without killing it.
+Keys remain on the physical body when swapping away. A carrier that dies during
+a fatal countdown also transfers its keys, preventing a lost-key dead end.
+
+Walk close to the matching gate with its key to unlock it automatically; no new
+interaction binding is needed. The key is consumed and that gate stays open for
+the rest of the level. Closed gates cannot be bypassed by swapping. Violet
+hatched sealed walls obscure the space behind them with a grainy cloud mask;
+open gates reveal a view through their passage. Ordinary gray cover still
+permits through-wall swaps. Fog tracks the current body and smoothed camera,
+including swap zoom, and covers the swap-focus overlay to avoid revealing
+hidden bodies. Tune `obscurity` on Arena → BarrierFog → Clouds (default 0.97).
+
+Open all three gates to activate **EXIT**, then enter the outlined exit gate.
+Neither collecting keys nor eliminating every enemy completes the level.
+Level scenes expose `key_mask` on bodies (Alpha, Beta, Gamma flags), `key_id`
+and `gate_size` on gates, and the exit position. Keep each key reachable before
+its matching gate; place physical wall shapes under `Walls` for ordinary cover
+or `SealedWalls` for swap/visibility blockers. Arena's `level_scenes` list sets
+the run order. The layouts use axis-aligned rectangular walls and gates.
+
+Reaching the active exit fades into **CLEARED** over 0.22 seconds, holds it for
+3.5 seconds, then fades to black over 0.35 seconds. The next level loads under
 black and fades into view over 0.45 seconds; new runs also use this reveal.
 Combat stops during the clear announcement. Presentation uses real time and
 freezes during pause. Tune these durations on Arena. Final victory fades into
@@ -170,7 +211,7 @@ During the announcement, the screen uses black fills with white outlines.
 The white banner uses Inter Black (weight 900), expanded across the full
 viewport at 70% opacity. The bundled font's license is in `assets/fonts/OFL.txt`.
 The surviving player body carries its health and gun into the next level.
-Bullets, corpses, and swap windows are cleared between levels. Dev toggles and
+Keys, gates, bullets, corpses, and swap windows reset between levels. Dev toggles and
 music persist. Clearing level 3 displays the final win message. Death ends the
 run; R starts a fresh run at level 1 with fists and full health.
 

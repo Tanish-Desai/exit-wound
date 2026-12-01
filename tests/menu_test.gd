@@ -33,6 +33,14 @@ func capture(filename: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/npc-" + filename + ".png")
 
+func reach_exit(arena: Node2D) -> void:
+	for gate: KeyGate in arena.gates:
+		arena.player.key_mask |= 1 << gate.key_id
+		arena.player.position = gate.position - Vector2(30, 0)
+		gate.try_unlock(arena.player)
+	arena.player.position = arena.level_exit.position
+	arena.update_objectives()
+
 func run() -> void:
 	capture_screens = OS.get_cmdline_user_args().has("--screenshots")
 	root.size = Vector2i(1152, 768)
@@ -66,7 +74,7 @@ func run() -> void:
 	check(not menu.visible and not paused and arena.hostile_count() == 4, "Start Game must begin level one and dismiss the menu")
 	check(music.playing and not music.paused_mix, "Starting a run must play unfiltered music")
 	check(not AudioServer.is_bus_effect_enabled(music.music_bus_index, 0), "Gameplay must bypass the bass-cut filter")
-	check(arena.get_node("HUD").get_child_count() == 2, "Gameplay HUD must contain only the swap symbol and outcome announcement")
+	check(arena.get_node("HUD").get_child_count() == 3, "Gameplay HUD must include objectives, swap symbol, and outcome announcement")
 	var target: ArenaBody = arena.bodies[1]
 	target.position = arena.player.position + Vector2(80, 0)
 	check(arena.inflict_self_damage(), "Swap test must open an emergency window")
@@ -121,9 +129,7 @@ func run() -> void:
 	arena.enemy_motion_frozen = true
 	arena.enemy_attacks_disabled = true
 	# Level announcements use real time but must still respect an explicit pause.
-	for body: ArenaBody in arena.bodies:
-		if body != arena.player:
-			body.take_damage(100.0, arena.player)
+	reach_exit(arena)
 	check(arena.level_cleared and arena.get_node("HUD/Outcome").text == "CLEARED", "Clearing must trigger the standalone CLEARED banner")
 	var outcome: Control = arena.get_node("HUD/Outcome")
 	check(outcome.modulate.a == 0.0, "Clearing must begin a fade rather than snap to the outline screen")
@@ -155,9 +161,7 @@ func run() -> void:
 	check(not arena.level_cleared and arena.get_node("HUD/Outcome").text.is_empty(), "Loading the next level must restore the normal arena colors")
 	# Final-level completion uses the same treatment and retains the victory ending.
 	arena.load_level(2)
-	for body: ArenaBody in arena.bodies:
-		if body != arena.player:
-			body.take_damage(100.0, arena.player)
+	reach_exit(arena)
 	check(arena.level_cleared and not arena.advancing and arena.get_node("HUD/Outcome").text == "CLEARED", "Final victory must hold the clear screen instead of loading another level")
 	outcome.transition_tween.custom_step(arena.clear_fade_seconds + 0.01)
 	await capture("victory")

@@ -84,7 +84,7 @@ func draw_clear_banner() -> void:
 	draw_set_transform(Vector2(0.0, top), 0.0, stretch)
 	draw_string(clear_font, Vector2(0.0, clear_font.get_ascent(FONT_SIZE)), CLEAR_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, CLEAR_INK)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	if arena.level_index == arena.LEVELS.size() - 1:
+	if arena.level_index == arena.level_scenes.size() - 1:
 		var font: Font = ThemeDB.fallback_font
 		var width: float = font.get_string_size("YOU WIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		draw_string(font, Vector2((size.x - width) * 0.5, size.y * 0.72), "YOU WIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)

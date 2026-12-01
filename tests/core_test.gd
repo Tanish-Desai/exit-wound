@@ -13,11 +13,15 @@ func check(condition: bool, description: String) -> void:
 		failures += 1
 		push_error(description)
 
-func fresh_arena() -> void:
+func fresh_arena(combat_layout: bool = true) -> void:
 	if is_instance_valid(arena):
 		arena.queue_free()
 		await process_frame
 	arena = load("res://scenes/arena.tscn").instantiate()
+	# Keep combat/steering regressions independent of the new locked-room layouts.
+	if combat_layout:
+		arena.level_scenes = arena.level_scenes.duplicate()
+		arena.level_scenes[0] = load("res://tests/fixtures/combat_layout.tscn")
 	root.add_child(arena)
 	arena.set_process(false)
 	for body: ArenaBody in arena.bodies:
@@ -180,8 +184,8 @@ func run() -> void:
 	for body: ArenaBody in arena.bodies:
 		if body != arena.player and body.alive:
 			body.take_damage(100.0, arena.player)
-	check(arena.finished and arena.player.alive and arena.hostile_count() == 0, "Eliminating every hostile should clear the room")
-	check(not arena.inflict_self_damage(), "Completed rounds must reject new actions")
+	check(not arena.finished and arena.player.alive and arena.hostile_count() == 0, "Eliminating every hostile must leave the exit objective active")
+	check(arena.inflict_self_damage(), "Empty rooms must still permit body actions until the exit is reached")
 
 	await fresh_arena()
 	old = arena.player
@@ -368,7 +372,7 @@ func run() -> void:
 	check(arena.player.health < 100.0, "Live enemies must navigate to and punch a stationary player")
 	check(arena.finished and not arena.player.alive, "Live enemy combat must eventually cause player defeat")
 
-	await fresh_arena()
+	await fresh_arena(false)
 	arena.enemy_motion_frozen = true
 	arena.enemy_attacks_disabled = true
 	var survivor: ArenaBody = arena.player
@@ -379,12 +383,15 @@ func run() -> void:
 		for body: ArenaBody in arena.bodies:
 			for wall: Rect2 in arena.wall_rects:
 				check(not wall.grow(15.0).has_point(body.position), "Level spawn must not overlap a wall")
-			if body != arena.player:
-				check(not arena.find_route(body.position, arena.player.position).is_empty(), "Every enemy spawn must have a route to the player")
+		for gate: KeyGate in arena.gates:
+			survivor.key_mask |= 1 << gate.key_id
+			survivor.position = gate.position - Vector2(30, 0)
+			gate.try_unlock(survivor)
 		for body: ArenaBody in arena.bodies:
-			if body != arena.player:
-				body.take_damage(100.0, arena.player)
-		check(arena.finished and "CLEARED" in arena.get_node("HUD/Outcome").text, "Clearing each level must announce it to the player")
+			check(not arena.find_route(body.position, arena.level_exit.position).is_empty(), "Every spawn must connect to the exit after opening the gates")
+		survivor.position = arena.level_exit.position
+		arena.update_objectives()
+		check(arena.finished and arena.hostile_count() > 0 and "CLEARED" in arena.get_node("HUD/Outcome").text, "Reaching the exit must clear each level with enemies alive")
 		if level < 2:
 			check(arena.advancing, "Nonfinal levels should schedule automatic progression")
 			await create_timer(arena.clear_fade_seconds + arena.clear_hold_seconds + arena.clear_to_black_seconds + 0.1, true, false, true).timeout

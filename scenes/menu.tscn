@@ -92,7 +92,7 @@ columns = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.57, 0.67, 0.69, 1)
 theme_override_font_sizes/font_size = 16
-text = "Taking a hit opens a swap window. Q opens a longer one.\nSwap through walls within range. Healthy targets enter at half HP.\nThe pause symbol pulses faster as your swap window runs out."
+text = "Taking a hit opens a swap window. Q opens a longer one.\nHealthy swap targets enter at half HP. Sealed walls block swaps.\nKill or possess key carriers; approach their matching gates.\nKeys stay with bodies until used. Open all three gates, then reach EXIT."
 
 [node name="Back" type="Button" parent="Center/Content/Controls"]
 custom_minimum_size = Vector2(0, 48)

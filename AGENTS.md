@@ -14,7 +14,8 @@ roguelike built around body swapping and inherited weapons.
 - Bodies retain their health and equipment across swaps. Keep body state
   separate from the identity controlling it.
 - An enemy below full health is **tainted** and eligible for normal swaps.
-  Swapping does not require line of sight; constrain it by range.
+  Swapping passes through ordinary walls, but sealed walls and closed gates
+  block it. Constrain it by range and sealed geometry.
 - All full-health enemies, including melee enemies, are eligible during any
   open swap window. They enter player control at 50% maximum health.
 - Direct attacks can kill enemies. Repeatable self-damage costs 4 HP per
@@ -26,10 +27,18 @@ roguelike built around body swapping and inherited weapons.
 - Swapping exchanges occupants: the target enemy controls the vacated body.
   Fatal countdowns remain with bodies. A full-health emergency target enters
   player control at 50% of its maximum health. Each window permits one swap.
-- Three wall-only levels progress from 4 to 6 to 8 enemies. Announce each
-  clear for two real-time seconds, then advance automatically. Preserve the
+- Three handcrafted levels progress from 4 to 6 to 8 enemies. Clear each level
+  by opening the Alpha (red), Beta (blue), and Gamma (yellow) gates, then
+  reaching the exit. Killing all enemies does not clear a level. Preserve the
   surviving body, health, and weapon. Level 3 ends in victory; R restarts the run.
-- Mouse wheel cycles eligible swap targets through walls in stable order.
+- Keys belong to bodies and have colored key symbols. Possess a carrier to
+  use its key, or kill it to transfer its keys to the current player body.
+  Approaching a matching gate consumes its key and opens it permanently.
+  New levels reset keys and gates. Carriers can be melee enemies or gunners.
+- Sealed walls and closed gates obscure the view beyond them with cloudy
+  grain. Ordinary walls remain swap-permeable and do not create this fog.
+- Mouse wheel cycles eligible swap targets through ordinary walls in stable
+  order; sealed walls and closed gates exclude targets.
 - Block self-damage while any swap window is open, including normal windows.
   A wheel-selected target stays selected until invalid or the window ends.
 - Slow the simulation to 25% while a swap window has eligible targets.

@@ -68,7 +68,7 @@ func show_controls() -> void:
 	actions.hide()
 	controls.show()
 	heading.text = "CONTROLS"
-	subtitle.text = "Every body carries its own health and weapon."
+	subtitle.text = "Every body carries its own health, weapon, and keys."
 	back_button.grab_focus()
 
 func hide_controls() -> void:

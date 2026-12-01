@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/swap_indicator.gd" id="indicator"]
 
 [ext_resource type="Script" path="res://scripts/level_outcome.gd" id="outcome"]
+[ext_resource type="Script" path="res://scripts/barrier_fog.gd" id="fog"]
+[ext_resource type="Script" path="res://scripts/objective_hud.gd" id="objective"]
 
 [node name="Arena" type="Node2D" unique_id=209255859]
 script = ExtResource("1")
@@ -23,6 +25,27 @@ script = ExtResource("focus")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=479978701]
 layer = 4
+
+[node name="BarrierFog" type="CanvasLayer" parent="."]
+layer = 3
+
+[node name="Clouds" type="ColorRect" parent="BarrierFog"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("fog")
+
+[node name="Objectives" type="Control" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("objective")
 
 [node name="SwapIndicator" type="Control" parent="HUD"]
 layout_mode = 3
