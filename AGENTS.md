@@ -16,18 +16,18 @@ roguelike built around body swapping and inherited weapons.
 - An enemy below full health is **tainted** and eligible for normal swaps.
   Swapping passes through ordinary walls, but sealed walls and closed gates
   block it. Constrain it by range and sealed geometry.
-- All full-health enemies, including melee enemies, are eligible during any
+- Full-health enemies without keys, including melee enemies, are eligible during any
   open swap window. They enter player control at 50% maximum health.
 - Direct attacks can kill enemies. Repeatable self-damage costs 4 HP per
   use and enables a longer swap window and extended swap range.
-- During that self-damage window, full-health enemies can also be targeted,
+- During that self-damage window, full-health enemies without keys can also be targeted,
   at a cost of half their health on possession.
 - An enemy hit on the player opens a brief normal swap window. Self-damage
   opens a longer window; only lethal damage starts a fatal countdown.
 - Swapping exchanges occupants: the target enemy controls the vacated body.
   Fatal countdowns remain with bodies. A full-health emergency target enters
   player control at 50% of its maximum health. Each window permits one swap.
-- Three handcrafted levels progress from 4 to 6 to 8 enemies. Clear each level
+- Three large handcrafted levels progress from 12 to 16 to 20 enemies. Clear each level
   by opening the Alpha (red), Beta (blue), and Gamma (yellow) gates, then
   reaching the exit. Killing all enemies does not clear a level. Preserve the
   surviving body, health, and weapon. Level 3 ends in victory; R restarts the run.
@@ -95,3 +95,15 @@ roguelike built around body swapping and inherited weapons.
   Keep player movement, attacks, and swapping usable with either toggle active.
 - After gameplay changes, check the affected loop in Godot when available;
   report what was verified and any checks that could not be run.
+
+## Current balance pass
+
+- Key carriers require 75% HP or less before possession, during all windows.
+- Normal swap range is 180 px; self-damage range is 240 px.
+- Swapping starts six simulation seconds of recovery, blocking Q and further
+  swaps. Lethal damage allows a last-chance swap during recovery, while carrier
+  wound requirements still apply. The 4 HP self-damage cost is unchanged.
+- Level bounds are scene metadata; maps have branching district routes and
+  sealed key pockets. Keep each key reachable before its matching gate.
+- User preference: keep test runs brief; prioritize gameplay feedback over
+  lengthy automated playthroughs.

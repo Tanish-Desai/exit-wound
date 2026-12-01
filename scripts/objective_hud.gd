@@ -25,10 +25,14 @@ func _draw() -> void:
 		draw_string(font, origin + Vector2(24, 5), LevelKey.NAMES[key_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
 		var status: String = "OPEN" if arena.opened_keys & bit else "IN THIS BODY" if arena.player.key_mask & bit else "FIND KEY"
 		draw_string(font, origin + Vector2(-5, 28), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("b5c5cd"))
-	var hint: String = "Find a key carrier. Kill or possess them; approach the matching gate."
+	var hint: String = "Wound key carriers to 75% HP to possess them, or kill them for their key."
+	if arena.swap_recovery_left > 0.0:
+		draw_string(font, Vector2(40, 146), "SWAP RECOVERY  %.1fs" % arena.swap_recovery_left, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("efac70"))
 	if arena.opened_keys == LevelKey.ALL:
 		hint = "All gates open. Reach the EXIT — surviving enemies can be left behind."
 	else:
+		if is_instance_valid(arena.selected) and arena.selected.key_mask != 0:
+			hint = "Possess the wounded carrier, then approach the matching gate."
 		for gate: KeyGate in arena.gates:
 			if not gate.opened and gate.can_reach(arena.player):
 				hint = "This gate needs the %s key in your current body." % LevelKey.NAMES[gate.key_id]

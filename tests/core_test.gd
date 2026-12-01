@@ -20,6 +20,9 @@ func fresh_arena(combat_layout: bool = true) -> void:
 	arena = load("res://scenes/arena.tscn").instantiate()
 	# Keep combat/steering regressions independent of the new locked-room layouts.
 	if combat_layout:
+		arena.normal_range = 230.0
+		arena.emergency_range = 430.0
+		arena.swap_recovery_seconds = 0.0
 		arena.level_scenes = arena.level_scenes.duplicate()
 		arena.level_scenes[0] = load("res://tests/fixtures/combat_layout.tscn")
 	root.add_child(arena)
@@ -379,7 +382,7 @@ func run() -> void:
 	survivor.health = 73.0
 	survivor.has_gun = true
 	for level: int in range(3):
-		check(arena.level_index == level and arena.hostile_count() == 4 + level * 2, "Each level should increase the hostile count")
+		check(arena.level_index == level and arena.hostile_count() == 12 + level * 4, "Each level should increase the hostile count")
 		for body: ArenaBody in arena.bodies:
 			for wall: Rect2 in arena.wall_rects:
 				check(not wall.grow(15.0).has_point(body.position), "Level spawn must not overlap a wall")

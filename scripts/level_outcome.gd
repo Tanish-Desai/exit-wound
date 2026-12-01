@@ -65,7 +65,7 @@ func draw_clear_world() -> void:
 	# Cover the colored world, then redraw the same geometry as black fills / white edges.
 	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 	draw_set_transform_matrix(get_viewport().get_canvas_transform() * arena.global_transform)
-	draw_rect(Rect2(40, 136, 1072, 520), Color.WHITE, false, 1.0)
+	draw_rect(arena.level_bounds, Color.WHITE, false, 1.0)
 	for wall: Rect2 in arena.wall_rects:
 		draw_rect(wall, Color.BLACK)
 		draw_rect(wall, Color.WHITE, false, 1.0)

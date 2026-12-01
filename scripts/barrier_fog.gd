@@ -27,6 +27,6 @@ func _process(_delta: float) -> void:
 	material.set_shader_parameter("blocker_count", count)
 	material.set_shader_parameter("player_position", canvas * arena.player.global_position)
 	material.set_shader_parameter("obscurity", obscurity)
-	var bounds: Rect2 = canvas * Rect2(40, 136, 1072, 520)
+	var bounds: Rect2 = canvas * arena.level_bounds
 	material.set_shader_parameter("arena_bounds", Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y))
 

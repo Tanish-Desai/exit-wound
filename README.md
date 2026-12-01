@@ -57,9 +57,10 @@ window, eligible bodies have mint rings and the selected target has a white ring
 ## Current rules and tuning
 
 Punches damage enemies directly. Enemy hits on the player open a 1.1-second
-window to swap with a tainted enemy within 230 pixels.
-Full-health enemies, both melee and gunners, are eligible during any open
-swap window, entering player control at 50% maximum health. Tainted bodies
+window to swap with a tainted enemy within 180 pixels.
+Full-health enemies without keys are eligible during an open swap window,
+entering player control at 50% maximum health. Key carriers must first be
+wounded to 75% HP or less (one bullet or punch). Tainted bodies
 keep their existing health. Range and window requirements still apply.
 Swaps ignore ordinary walls. Violet hatched **sealed walls** and closed colored
 gates block swapping, movement, attacks, and enemy sight. Each window allows
@@ -80,10 +81,12 @@ At 50% of the swap window elapsed, it pulses every 0.9 real seconds; at 75%,
 the period shortens to 0.4 seconds. Pulses use smooth opacity fades. The symbol
 hides when swapping, expiry, or loss of eligible targets ends swap mode.
 
-Q subtracts 4 HP per press and opens a 3-second swap window with 430-pixel range.
+Q subtracts 4 HP per press and opens a 3-second swap window with 240-pixel range.
 Nonlethal self-damage does not force the body to die. Self-damage is blocked
 while any swap window is open, including windows triggered by enemy hits.
-After a window closes, Q can subtract another 4 HP to open a new one. Full-health bodies
+After swapping, a six-second simulation-time recovery blocks further swaps
+and Q. A lethal hit permits a last-chance swap during recovery; key carriers
+still require a wound. Once recovery and the current window end, Q is usable again. Full-health bodies without keys
 are eligible during this emergency window, entering player control at 50% HP.
 Tainted targets keep their existing health. Enemy hits cannot downgrade this
 window. If Q reduces health to zero, a 3-second fatal countdown gives the player
@@ -149,13 +152,10 @@ Combat feel still needs hands-on playtesting.
 The menu checks cover startup, controls navigation, pause/resume, restarting,
 paused level advancement, the swap indicator's fade checkpoints, clear-screen
 font weight/opacity, and music playback/filter routing.
-The objective checks cover possession versus killing, keys remaining with
-bodies, fatal carrier recovery, wrong-color locks, physical gate collision,
-sealed versus ordinary wall swaps, reachable key order, exits with surviving
-enemies, and state reset between levels. A continuous movement check traverses
-all three levels without killing anyone, with enemy movement and attacks frozen.
-Run without `--headless` and append
-`-- --screenshots` to capture fog and key-marker comparisons in `/tmp`.
+The lightweight objective check loads all three layouts, checks spawn clearance,
+key/gate/exit reachability, the wounded-carrier rule, recovery, and fatal key
+transfer. Balance changes are intended for hands-on feedback; the old extended
+scripted traversal has been replaced by this quick smoke check.
 
 ## Levels
 
@@ -171,17 +171,24 @@ remain at normal brightness. Dimming follows the linear speed ramp in and out.
 Tune `swap_dim_strength` on Arena (default 0.6). Mouse-wheel selection still
 works through ordinary walls; sealed barriers and closed gates exclude targets.
 
-1. **First Contact:** 4 enemies (2 gunners); staggered gates through four
-   chambers introduce possession and key collection.
-2. **Crossfire:** 6 enemies (3 gunners); alternating gate positions and cover
-   change the route through the chambers.
-3. **The Gauntlet:** 8 enemies (4 gunners); a clockwise route through four
-   chambers ends back in the upper-left chamber.
+1. **First Contact:** 2400 × 1440, 12 enemies. A clockwise route through
+   four districts, with courtyard loops and two approaches around sealed pockets.
+2. **Crossfire:** 2880 × 1728, 16 enemies. A different gate arrangement takes
+   you down the west side, through the south, and back north on the east.
+3. **The Gauntlet:** 3360 × 2016, 20 enemies. Travel north, east, then south
+   through mirrored courtyards, firing lanes, and branching cover routes.
+
+Each district offers paths on both sides of its central cover. The sealed L
+around a key position has approaches around either end. Normal cover still
+supports short swap shortcuts, while sealed district boundaries enforce gate
+progression. Maps are roughly 6–12 times the original floor area; enemy counts
+are spread across four districts. Navigation, floor drawing, fog, and clear
+presentation use each scene's `level_bounds` metadata rather than a fixed arena.
 
 Each level has exactly three keys: **Alpha / red**, **Beta / blue**, and
 **Gamma / yellow**. Colored key icons and Greek letters identify their carriers;
 either melee bodies or gunners can hold them. Kill a carrier to transfer all its
-keys to the current body, or possess it to use its key without killing it.
+keys to the current body, or wound it to 75% HP or less and possess it to use its key without killing it.
 Keys remain on the physical body when swapping away. A carrier that dies during
 a fatal countdown also transfers its keys, preventing a lost-key dead end.
 

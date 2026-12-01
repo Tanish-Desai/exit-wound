@@ -10,8 +10,10 @@ var advance_timer: Timer
 
 @export var normal_window: float = 1.1
 @export var emergency_window: float = 3.0
-@export var normal_range: float = 230.0
-@export var emergency_range: float = 430.0
+@export var normal_range: float = 180.0
+@export var emergency_range: float = 240.0
+@export_range(0.0, 15.0, 0.5) var swap_recovery_seconds: float = 6.0
+@export_range(0.25, 0.99, 0.05) var carrier_possession_health: float = 0.75
 @export_range(1.0, 100.0, 1.0) var self_damage_amount: float = 4.0
 @export_range(0.05, 1.0, 0.05) var swap_time_scale: float = 0.25
 @export_range(0.05, 1.0, 0.05) var slow_transition_seconds: float = 0.3
@@ -29,6 +31,8 @@ var wheel_selection: bool = false
 var targeting_slowed: bool = false
 var speed_tween: Tween
 var swap_left: float = 0.0
+var swap_recovery_left: float = 0.0
+var level_bounds := Rect2(40, 136, 1072, 520)
 var emergency: bool = false
 var finished: bool = false
 var level_cleared: bool = false
@@ -70,6 +74,7 @@ func load_level(index: int) -> void:
 		if bullet.get_parent() == self:
 			bullet.queue_free()
 	var layout: Node2D = level_scenes[index].instantiate()
+	level_bounds = layout.get_meta("level_bounds", Rect2(40, 136, 1072, 520))
 	for descendant: Node in layout.find_children("*", "", true, false):
 		descendant.owner = null
 	for child: Node in layout.get_children():
@@ -92,6 +97,7 @@ func load_level(index: int) -> void:
 	level_cleared = false
 	advancing = false
 	swap_left = 0.0
+	swap_recovery_left = 0.0
 	swap_flash = 0.0
 	selected = null
 	wheel_selection = false
@@ -140,15 +146,17 @@ func rebuild_navigation() -> void:
 		if not gate.opened:
 			wall_rects.append(gate.world_rect())
 			swap_blockers.append(gate.world_rect())
-	grid.region = Rect2i(0, 0, 36, 24)
+	var first_cell := Vector2i((level_bounds.position / 32.0).floor())
+	var end_cell := Vector2i((level_bounds.end / 32.0).ceil())
+	grid.region = Rect2i(first_cell, end_cell - first_cell)
 	grid.cell_size = Vector2(32, 32)
 	grid.offset = Vector2(16, 16)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	for x: int in range(36):
-		for y: int in range(24):
+	for x: int in range(first_cell.x, end_cell.x):
+		for y: int in range(first_cell.y, end_cell.y):
 			var point := Vector2(x * 32 + 16, y * 32 + 16)
-			var blocked: bool = not Rect2(48, 144, 1056, 512).has_point(point)
+			var blocked: bool = not level_bounds.grow(-16.0).has_point(point)
 			for wall: Rect2 in wall_rects:
 				if wall.grow(16.0).has_point(point):
 					blocked = true
@@ -253,6 +261,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if not finished:
+		swap_recovery_left = maxf(0.0, swap_recovery_left - delta)
 		swap_left = maxf(0.0, swap_left - delta)
 		swap_flash = maxf(0.0, swap_flash - delta)
 		select_target()
@@ -260,7 +269,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func inflict_self_damage() -> bool:
-	if finished or not player.alive or player.fatal_left >= 0.0 or swap_left > 0.0:
+	if finished or not player.alive or player.fatal_left >= 0.0 or swap_left > 0.0 or swap_recovery_left > 0.0:
 		return false
 	player.take_damage(self_damage_amount, null)
 	if player.health <= 0.0:
@@ -285,6 +294,11 @@ func can_swap(target: ArenaBody) -> bool:
 		return false
 	if target == player or not target.alive or target.health <= 0.0:
 		return false
+	# A fatal escape remains possible, but Q cannot chain healthy bodies.
+	if swap_recovery_left > 0.0 and player.health > 0.0:
+		return false
+	if target.key_mask != 0 and target.health > target.max_health * carrier_possession_health:
+		return false
 	var reach: float = emergency_range if emergency else normal_range
 	return player.global_position.distance_to(target.global_position) <= reach and has_clear_swap_path(player.global_position, target.global_position)
 
@@ -297,6 +311,7 @@ func swap_to(target: ArenaBody) -> bool:
 	old_body.set_controlled(false)
 	target.set_controlled(true)
 	player = target
+	swap_recovery_left = swap_recovery_seconds
 	# A zero-health vacated body expires immediately; positive-health wounds persist.
 	if old_body.health <= 0.0:
 		old_body.die()
@@ -430,11 +445,11 @@ func hostile_count() -> int:
 	return count
 
 func _draw() -> void:
-	draw_rect(Rect2(40, 136, 1072, 520), Color("101d26"))
-	for x: int in range(48, 1112, 32):
-		draw_line(Vector2(x, 136), Vector2(x, 656), Color("182832"))
-	for y: int in range(144, 656, 32):
-		draw_line(Vector2(40, y), Vector2(1112, y), Color("182832"))
+	draw_rect(level_bounds, Color("101d26"))
+	for x: int in range(int(level_bounds.position.x), int(level_bounds.end.x), 32):
+		draw_line(Vector2(x, level_bounds.position.y), Vector2(x, level_bounds.end.y), Color("182832"))
+	for y: int in range(int(level_bounds.position.y), int(level_bounds.end.y), 32):
+		draw_line(Vector2(level_bounds.position.x, y), Vector2(level_bounds.end.x, y), Color("182832"))
 	for rect: Rect2 in normal_wall_rects:
 		draw_rect(rect, Color("334650"))
 		draw_rect(rect, Color("52616a"), false, 1.0)
