@@ -1,18 +1,19 @@
-# NPC / Borrowed Bodies
+# exit-wound
 
-## v0 prototype — Windows export
+## Windows and Linux exports
 
-The first Windows x86_64 prototype export is configured in
+The Windows x86_64 export is configured in
 `export_presets.cfg` using the **Windows Desktop** preset. The game package
-is embedded in the executable. Launch `exports/NPC — Borrowed Bodies.exe`;
+is embedded in the executable. Launch `exports/win64/v1/exit-wound_v1.exe`;
 the adjacent `.console.exe` launcher is available for diagnostic output.
 Generated builds in `exports/` are local artifacts and are excluded from Git.
+The **Linux** preset exports to `exports/linux/exit-wound-Linux_v1.x86_64`.
 Windows gameplay validation must be performed on Windows.
 
 To rebuild with the matching Godot export templates installed:
 
 ```sh
-godot --headless --path . --export-release "Windows Desktop" "exports/NPC — Borrowed Bodies.exe"
+godot --headless --path . --export-release "Windows Desktop" "exports/win64/v1/exit-wound_v1.exe"
 ```
 
 Godot 4 prototype with three handcrafted levels. Open `project.godot` and press

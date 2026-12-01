@@ -74,7 +74,7 @@ func show_controls() -> void:
 func hide_controls() -> void:
 	controls.hide()
 	actions.show()
-	heading.text = "PAUSED" if paused_menu else "BORROWED BODIES"
+	heading.text = "PAUSED" if paused_menu else "exit-wound"
 	subtitle.text = "The next move is yours." if paused_menu else "One occupant. Many bodies."
 	resume_button.visible = paused_menu
 	if paused_menu:
