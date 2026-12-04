@@ -92,7 +92,7 @@ columns = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.57, 0.67, 0.69, 1)
 theme_override_font_sizes/font_size = 16
-text = "Taking a hit opens a swap window. Q costs 4 HP for a longer one.\nSwap range: 180 px; Q range: 240 px. Sealed walls block swaps.\nKey carriers need 75% HP or less to possess. Or kill them for the key.\nAfter swapping: 6 seconds recovery. Lethal hits allow a last escape.\nKeys stay with bodies. Approach matching gates; open all three, then EXIT."
+text = "Taking a hit opens a swap window. Q costs 4 HP for a longer one.\nSwap range: 180 px; Q range: 240 px. Sealed walls block swaps.\nKey carriers need 75% HP or less to possess. Or kill them for the key.\nAfter swapping: 9 seconds recovery. Zero HP always allows a last escape.\nKeys stay with bodies. Approach matching gates; open all three, then EXIT."
 
 [node name="Back" type="Button" parent="Center/Content/Controls"]
 custom_minimum_size = Vector2(0, 48)

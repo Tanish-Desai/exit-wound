@@ -13,7 +13,7 @@ var advance_timer: Timer
 @export var emergency_window: float = 3.0
 @export var normal_range: float = 180.0
 @export var emergency_range: float = 240.0
-@export_range(0.0, 15.0, 0.5) var swap_recovery_seconds: float = 6.0
+@export_range(0.0, 15.0, 0.5) var swap_recovery_seconds: float = 9.0
 @export_range(0.25, 0.99, 0.05) var carrier_possession_health: float = 0.75
 @export_range(1.0, 100.0, 1.0) var self_damage_amount: float = 4.0
 @export_range(0.05, 1.0, 0.05) var swap_time_scale: float = 0.25
