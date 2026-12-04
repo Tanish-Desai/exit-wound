@@ -2,6 +2,7 @@ class_name ArenaBody
 extends CharacterBody2D
 
 const BULLET_SCRIPT = preload("res://scripts/bullet.gd")
+const DEATH_ICON = preload("res://scripts/death_icon.gd")
 
 signal damaged(body: ArenaBody, attacker: ArenaBody)
 signal died(body: ArenaBody)
@@ -78,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	if player_controlled:
 		facing = global_position.direction_to(get_global_mouse_position())
 		update_player_movement(Input.get_vector("move_left", "move_right", "move_up", "move_down"), delta)
-		if Input.is_action_pressed("punch") and cooldown <= 0.0:
+		if health > 0.0 and Input.is_action_pressed("punch") and cooldown <= 0.0:
 			attack()
 	else:
 		update_enemy(delta)
@@ -291,6 +292,15 @@ func _draw() -> void:
 
 # The focus overlay redraws only these visuals, never a second physics body.
 func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
+	if is_instance_valid(arena) and self == arena.player and health <= 0.0:
+		var tint := Color.WHITE if outline_only else Color("70efd0")
+		if alive:
+			DEATH_ICON.heart(canvas, tint, 1.0 + 0.13 * sin(arena.presentation_clock * TAU * 2.0))
+		elif arena.death_elapsed >= arena.death_sequence_seconds or int(arena.death_elapsed * 14.0) % 2 == 1:
+			DEATH_ICON.skull(canvas, Color.WHITE if outline_only else Color("f05464"))
+		elif int(arena.death_elapsed * 28.0) % 2 == 0:
+			DEATH_ICON.heart(canvas, tint)
+		return
 	if not alive:
 		var corpse_color: Color = damage_tint(Color.WHITE if outline_only else Color("43505a"))
 		canvas.draw_line(Vector2(-8, -8), Vector2(8, 8), corpse_color, 3.0)

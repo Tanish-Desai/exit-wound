@@ -5,6 +5,7 @@ extends AudioStreamPlayer
 const MUSIC_BUS := "NPCMusic"
 var music_bus_index: int = -1
 var paused_mix: bool = false
+var game_over_mix: bool = false
 
 func _ready() -> void:
 	var music := load("res://assets/audio/bgm.mp3") as AudioStreamMP3
@@ -31,11 +32,13 @@ func _ready() -> void:
 	set_paused_mix(false)
 
 func start_gameplay() -> void:
+	game_over_mix = false
 	set_paused_mix(false)
 	if not playing:
 		play()
 
 func stop_for_menu() -> void:
+	game_over_mix = false
 	stop()
 	set_paused_mix(false)
 
@@ -46,8 +49,15 @@ func set_paused_mix(is_paused: bool) -> void:
 	if is_paused:
 		pitch_scale = 1.0
 
-func _process(_delta: float) -> void:
+func start_game_over() -> void:
+	game_over_mix = true
+
+func _process(delta: float) -> void:
 	if paused_mix or not playing:
+		return
+	if game_over_mix:
+		# Audio pitch also changes playback speed. Ease down in real time.
+		pitch_scale = move_toward(pitch_scale, 0.45, delta / maxf(Engine.time_scale, 0.001) * 0.5)
 		return
 	# Audio does not follow simulation speed automatically.
 	# Map gameplay's 25–100% ramp to a gentler music ramp.

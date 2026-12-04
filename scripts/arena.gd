@@ -38,6 +38,9 @@ var swap_ring_pulse_left: float = 0.0
 var swap_ring_was_ready: bool = true
 const SWAP_RING_FADE: float = 0.16
 const SWAP_RING_PULSE: float = 0.32
+@export var death_sequence_seconds: float = 1.3
+var presentation_clock: float = 0.0
+var death_elapsed: float = -1.0
 var level_bounds := Rect2(40, 136, 1072, 520)
 var emergency: bool = false
 var finished: bool = false
@@ -100,6 +103,8 @@ func load_level(index: int) -> void:
 		survivor.key_mask = 0
 	level_index = index
 	finished = false
+	death_elapsed = -1.0
+	presentation_clock = 0.0
 	level_cleared = false
 	advancing = false
 	swap_left = 0.0
@@ -270,6 +275,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		swap_to(selected)
 
 func _process(delta: float) -> void:
+	# Death presentation uses real time and inherits the arena's pause behavior.
+	var real_delta: float = delta / maxf(Engine.time_scale, 0.001)
+	presentation_clock += real_delta
+	if death_elapsed >= 0.0:
+		var before: float = death_elapsed
+		death_elapsed += real_delta
+		if before < death_sequence_seconds and death_elapsed >= death_sequence_seconds:
+			$HUD/Outcome.show_game_over()
 	if not finished:
 		swap_recovery_left = maxf(0.0, swap_recovery_left - delta)
 		swap_left = maxf(0.0, swap_left - delta)
@@ -438,7 +451,11 @@ func _on_body_died(body: ArenaBody) -> void:
 		return
 	if body == player:
 		finished = true
-		$HUD/Outcome.text = "NO BODY LEFT"
+		death_elapsed = 0.0
+		swap_left = 0.0
+		selected = null
+		wheel_selection = false
+		Music.start_game_over()
 	elif body.key_mask != 0 and is_instance_valid(player) and player.alive:
 		# Even an abandoned carrier's fatal countdown must not destroy a level key.
 		player.key_mask |= body.key_mask
