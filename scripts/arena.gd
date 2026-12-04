@@ -1,6 +1,7 @@
 extends Node2D
 
 signal restart_requested
+signal level_loaded
 
 const LEVELS: Array[String] = ["res://scenes/levels/level_1.tscn", "res://scenes/levels/level_2.tscn", "res://scenes/levels/level_3.tscn"]
 @export var level_scenes: Array[PackedScene] = [preload(LEVELS[0]), preload(LEVELS[1]), preload(LEVELS[2])]
@@ -137,6 +138,7 @@ func load_level(index: int) -> void:
 	update_targeting_speed()
 	$PlayerCamera.snap_to_player()
 	$HUD/Outcome.reveal_level()
+	level_loaded.emit()
 	queue_redraw()
 
 func rebuild_navigation() -> void:

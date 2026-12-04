@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/level_outcome.gd" id="outcome"]
 [ext_resource type="Script" path="res://scripts/barrier_fog.gd" id="fog"]
 [ext_resource type="Script" path="res://scripts/objective_hud.gd" id="objective"]
+[ext_resource type="Script" path="res://scripts/minimap.gd" id="minimap"]
 
 [node name="Arena" type="Node2D" unique_id=209255859]
 script = ExtResource("1")
@@ -58,6 +59,21 @@ offset_right = -24.0
 offset_bottom = 124.0
 grow_horizontal = 0
 script = ExtResource("indicator")
+
+[node name="Minimap" type="Control" parent="HUD"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -292.0
+offset_top = -304.0
+offset_right = -24.0
+offset_bottom = -84.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("minimap")
 
 [node name="Outcome" type="Control" parent="HUD" unique_id=1226903441]
 layout_mode = 3

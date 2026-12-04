@@ -48,6 +48,17 @@ func run() -> void:
 		print("Level %d loaded: %s, %d enemies; key/gate routes valid" % [index+1, arena.level_bounds.size, arena.hostile_count()])
 	# Key ownership and fatal escapes still work with the new balance rules.
 	arena.load_level(0)
+	var minimap: Control = arena.get_node("HUD/Minimap")
+	assert(minimap.explored.is_empty(), "Level change must reset exploration")
+	minimap.reveal_near_player()
+	assert(not minimap.explored.is_empty())
+	assert(not minimap.explored.has(minimap.cell_at(Vector2(1248, 840))), "Sealed spine must conceal the next district")
+	var explored_cell: Vector2i = minimap.cell_at(arena.player.position)
+	var spawn: Vector2 = arena.player.position
+	arena.player.position = Vector2(1400, 1000)
+	minimap.reveal_near_player()
+	assert(minimap.explored.has(explored_cell), "Exploration must survive a change of position or body")
+	arena.player.position = spawn
 	arena.set_physics_process(false)
 	for body: ArenaBody in arena.bodies:
 		body.set_physics_process(false)

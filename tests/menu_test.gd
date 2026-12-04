@@ -74,7 +74,7 @@ func run() -> void:
 	check(not menu.visible and not paused and arena.hostile_count() == 12, "Start Game must begin level one and dismiss the menu")
 	check(music.playing and not music.paused_mix, "Starting a run must play unfiltered music")
 	check(not AudioServer.is_bus_effect_enabled(music.music_bus_index, 0), "Gameplay must bypass the bass-cut filter")
-	check(arena.get_node("HUD").get_child_count() == 3, "Gameplay HUD must include objectives, swap symbol, and outcome announcement")
+	check(arena.get_node("HUD").get_child_count() == 4, "Gameplay HUD must include objectives, minimap, swap symbol, and outcome announcement")
 	var target: ArenaBody = arena.bodies[1]
 	target.position = arena.player.position + Vector2(80, 0)
 	target.health = 75.0

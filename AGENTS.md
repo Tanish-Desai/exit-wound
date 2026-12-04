@@ -105,5 +105,8 @@ roguelike built around body swapping and inherited weapons.
   wound requirements still apply. The 4 HP self-damage cost is unchanged.
 - Level bounds are scene metadata; maps have branching district routes and
   sealed key pockets. Keep each key reachable before its matching gate.
+- A bottom-right minimap remembers explored terrain across swaps, respects
+  sealed barriers, marks discovered gates and their unlocked state, and always
+  marks the exit. Exploration resets between levels and on restart.
 - User preference: keep test runs brief; prioritize gameplay feedback over
   lengthy automated playthroughs.

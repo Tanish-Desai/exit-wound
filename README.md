@@ -262,3 +262,9 @@ Select Arena → PlayerCamera in the inspector. `zoom_amount` defaults to 1.6
 The camera follows the current body smoothly, including after swapping, and
 snaps to the spawn on level load/restart. Follow uses real time during slow
 motion. HUD remains fixed; mouse aim and highlights use the camera transform.
+
+## Minimap
+
+The bottom-right minimap remembers explored terrain across swaps, respects sealed
+barriers, marks discovered gates and opened gates, and always marks the exit.
+Exploration resets on level change or restart.
