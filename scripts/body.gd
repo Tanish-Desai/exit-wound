@@ -10,6 +10,8 @@ signal died(body: ArenaBody)
 @export var max_health: float = 100.0
 @export var player_controlled: bool = false
 @export var player_speed: float = 230.0
+@export_range(0.1, 1.0, 0.05) var dead_swap_speed_multiplier: float = 0.75
+var movement_time_scale: float = 1.0
 @export var enemy_speed: float = 110.0
 @export_range(0.05, 0.5, 0.01) var damage_flash_seconds: float = 0.12
 @export_group("Movement feel")
@@ -100,7 +102,15 @@ func update_enemy(delta: float) -> void:
 		velocity = steer_velocity(desired_velocity, delta, enemy_speed, enemy_acceleration_seconds, enemy_braking_seconds, enemy_turn_seconds)
 
 func update_player_movement(direction: Vector2, delta: float) -> void:
-	velocity = steer_velocity(direction.limit_length() * player_speed, delta, player_speed, player_acceleration_seconds, player_braking_seconds, player_turn_seconds)
+	var speed: float = player_speed * dead_swap_speed_multiplier if health <= 0.0 else player_speed
+	# The heart moves at 75% of normal-mode speed in real time, even during
+	# swap slow motion. Convert velocity back before steering so speed ramps
+	# do not multiply momentum or change acceleration/turn responsiveness.
+	var frame_scale: float = maxf(Engine.time_scale, 0.001) if health <= 0.0 else 1.0
+	velocity *= movement_time_scale
+	velocity = steer_velocity(direction.limit_length() * speed, delta / frame_scale, speed, player_acceleration_seconds, player_braking_seconds, player_turn_seconds)
+	velocity /= frame_scale
+	movement_time_scale = frame_scale
 
 func steer_velocity(desired: Vector2, delta: float, speed: float, acceleration: float, braking: float, turning: float) -> Vector2:
 	# All movement uses simulation seconds, so acceleration follows slow motion.

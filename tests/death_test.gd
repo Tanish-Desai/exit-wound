@@ -14,6 +14,24 @@ func run() -> void:
 	arena.player.health = 4
 	assert(arena.inflict_self_damage())
 	assert(arena.player.health == 0 and arena.player.alive)
+	arena.player.update_player_movement(Vector2.RIGHT, 1.0)
+	assert(is_equal_approx(arena.player.velocity.length(), arena.player.player_speed * 0.75), "Dead-swap speed must be 75% of normal speed")
+	var normal_displacement: Vector2 = arena.player.velocity * 0.1
+	Engine.time_scale = 0.25
+	arena.player.update_player_movement(Vector2.RIGHT, 0.025)
+	assert((arena.player.velocity * 0.025).is_equal_approx(normal_displacement), "Heart movement must cover the same real-time distance during slow motion")
+	Engine.time_scale = 0.625
+	arena.player.update_player_movement(Vector2.RIGHT, 0.0625)
+	assert((arena.player.velocity * 0.0625).is_equal_approx(normal_displacement), "Heart speed must stay consistent through the slow-motion ramp")
+	Engine.time_scale = 1.0
+	arena.player.update_player_movement(Vector2.RIGHT, 0.1)
+	assert((arena.player.velocity * 0.1).is_equal_approx(normal_displacement))
+	arena.player.velocity = Vector2.ZERO
+	var before_move: Vector2 = arena.player.position
+	Input.action_press("move_right")
+	arena.player._physics_process(1.0 / 60.0)
+	Input.action_release("move_right")
+	assert(arena.player.position.x > before_move.x, "The zero-HP heart must remain movable")
 	arena._process(0.1)
 	arena.player.queue_redraw()
 	await capture("heart")
