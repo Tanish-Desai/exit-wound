@@ -315,7 +315,7 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 		for distance: int in range(38, int(guide.length()), 12):
 			canvas.draw_circle(guide.normalized() * distance, 1.5, Color(0.44, 0.94, 0.82, 0.7))
 	if player_controlled:
-		canvas.draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 32, tint, 2.0)
+		draw_swap_ring(canvas)
 	if windup_left > 0.0:
 		canvas.draw_arc(Vector2.ZERO, 27.0, facing.angle() - 0.9, facing.angle() + 0.9, 16, Color("efac70"), 4.0)
 		if has_gun:
@@ -333,6 +333,24 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 			var font: Font = ThemeDB.fallback_font
 			canvas.draw_string(font, Vector2(-5, -57 - key_count * 19), ["α", "β", "γ"][key_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LevelKey.COLORS[key_id])
 			key_count += 1
+
+func draw_swap_ring(canvas: CanvasItem) -> void:
+	var grey := Color("647078")
+	var cyan := Color("70efd0")
+	var radius: float = 21.0
+	var ready_mix: float = 0.0
+	var progress: float = 0.0
+	if is_instance_valid(arena):
+		ready_mix = arena.swap_ring_ready_mix
+		if arena.swap_ring_pulse_left > 0.0:
+			var phase: float = 1.0 - arena.swap_ring_pulse_left / arena.SWAP_RING_PULSE
+			radius += sin(phase * PI) * 5.0
+		if arena.swap_recovery_left > 0.0:
+			progress = clampf(1.0 - arena.swap_recovery_left / maxf(arena.swap_recovery_seconds, 0.001), 0.0, 1.0)
+	canvas.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, grey.lerp(cyan, ready_mix), 2.5, true)
+	if progress > 0.0:
+		# Canvas Y increases downward: positive angles fill clockwise from noon.
+		canvas.draw_arc(Vector2.ZERO, radius, -PI * 0.5, -PI * 0.5 + TAU * progress, 64, cyan, 2.5, true)
 
 func draw_outline_visuals(canvas: CanvasItem) -> void:
 	canvas.draw_circle(Vector2.ZERO, 15.0, Color.BLACK)

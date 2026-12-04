@@ -110,3 +110,13 @@ roguelike built around body swapping and inherited weapons.
   marks the exit. Exploration resets between levels and on restart.
 - User preference: keep test runs brief; prioritize gameplay feedback over
   lengthy automated playthroughs.
+
+## HUD and readiness cues
+
+- Show only three large colored key icons in the top-left HUD; no key names,
+  status text, bottom gameplay tips, or minimap legend.
+- The player's outer ring is grey when activation is unavailable and cyan
+  when available. Fade to grey on activation, fill clockwise from noon with
+  cyan over swap recovery, and pulse outward/inward once when ready again.
+- Recovery fill follows simulation time. Ring fade and heartbeat use real time
+  and inherit pause. Preserve the existing swap and recovery rules.

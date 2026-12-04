@@ -33,6 +33,11 @@ var targeting_slowed: bool = false
 var speed_tween: Tween
 var swap_left: float = 0.0
 var swap_recovery_left: float = 0.0
+var swap_ring_ready_mix: float = 1.0
+var swap_ring_pulse_left: float = 0.0
+var swap_ring_was_ready: bool = true
+const SWAP_RING_FADE: float = 0.16
+const SWAP_RING_PULSE: float = 0.32
 var level_bounds := Rect2(40, 136, 1072, 520)
 var emergency: bool = false
 var finished: bool = false
@@ -99,6 +104,9 @@ func load_level(index: int) -> void:
 	advancing = false
 	swap_left = 0.0
 	swap_recovery_left = 0.0
+	swap_ring_ready_mix = 1.0
+	swap_ring_pulse_left = 0.0
+	swap_ring_was_ready = true
 	swap_flash = 0.0
 	selected = null
 	wheel_selection = false
@@ -267,11 +275,28 @@ func _process(delta: float) -> void:
 		swap_left = maxf(0.0, swap_left - delta)
 		swap_flash = maxf(0.0, swap_flash - delta)
 		select_target()
+	update_swap_ring(delta)
 	update_targeting_speed()
 	queue_redraw()
 
+func can_activate_swap() -> bool:
+	return not finished and is_instance_valid(player) and player.alive and player.fatal_left < 0.0 and swap_left <= 0.0 and swap_recovery_left <= 0.0
+
+func update_swap_ring(delta: float) -> void:
+	# Ring fades and the heartbeat use real time; the fill reads the existing
+	# simulation-time recovery directly, so pauses and slow motion stay in sync.
+	var real_delta: float = delta / maxf(Engine.time_scale, 0.001)
+	var ready: bool = can_activate_swap()
+	swap_ring_pulse_left = maxf(0.0, swap_ring_pulse_left - real_delta)
+	if ready and not swap_ring_was_ready:
+		swap_ring_pulse_left = SWAP_RING_PULSE
+	swap_ring_was_ready = ready
+	swap_ring_ready_mix = move_toward(swap_ring_ready_mix, 1.0 if ready else 0.0, real_delta / SWAP_RING_FADE)
+	if is_instance_valid(player):
+		player.queue_redraw()
+
 func inflict_self_damage() -> bool:
-	if finished or not player.alive or player.fatal_left >= 0.0 or swap_left > 0.0 or swap_recovery_left > 0.0:
+	if not can_activate_swap():
 		return false
 	player.take_damage(self_damage_amount, null)
 	if player.health <= 0.0:

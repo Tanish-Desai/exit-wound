@@ -36,8 +36,9 @@ or plugins are required.
 
 The two dev toggles are independent, leave player controls active, and reset
 on restart. Keybindings and swap instructions live under **Show Controls** in
-the start and pause menus. A compact objective panel tracks the three gates
-and keys carried by the current body; a bottom hint explains the next step.
+the start and pause menus. The upper-left HUD shows three large colored key
+icons, brightening when carried or used to open their gate. Gameplay has no
+bottom text tips or numeric swap cooldown label.
 
 Both menus offer **Start Game** and **Show Controls**. The pause menu also offers
 **Resume**; Start Game begins a fresh run. Pausing freezes combat, swap/fatal
@@ -131,7 +132,7 @@ disables enemy firing. Gunfire follows swap slow motion like melee combat.
 - `scripts/body.gd`: body health, movement, punch telegraph, and control behavior.
 - `scripts/key_gate.gd`, `level_key.gd`, `level_exit.gd`: body keys, colored locks, and exit.
 - `scripts/barrier_fog.gd`, `shaders/barrier_fog.gdshader`: cloudy visibility beyond sealed barriers.
-- `scripts/objective_hud.gd`: current-body key state, gate progress, and contextual hint.
+- `scripts/objective_hud.gd`: three large colored key icons.
 
 ## Checks
 
@@ -158,6 +159,14 @@ transfer. Balance changes are intended for hands-on feedback; the old extended
 scripted traversal has been replaced by this quick smoke check.
 
 ## Levels
+
+The bottom-right minimap remembers explored terrain for the current level,
+including across possession changes. Sealed walls and closed gates block
+exploration reveal; ordinary cover is mapped through. Colored squares mark
+discovered locked gates, and checked rings mark opened gates. The mint dot and
+heading line show your current body. The minimap has no legend. EXIT is always marked as a destination,
+turning mint when all three gates are open. Exploration resets on level change
+or restart and pauses with gameplay. Tune `reveal_radius` on HUD → Minimap.
 
 Crowd readability: select the Arena root in the inspector to tune
 `minimum_enemy_distance` (default 64 pixels between enemy centers; 0 disables
@@ -263,8 +272,12 @@ The camera follows the current body smoothly, including after swapping, and
 snaps to the spawn on level load/restart. Follow uses real time during slow
 motion. HUD remains fixed; mouse aim and highlights use the camera transform.
 
-## Minimap
+## Swap readiness ring
 
-The bottom-right minimap remembers explored terrain across swaps, respects sealed
-barriers, marks discovered gates and opened gates, and always marks the exit.
-Exploration resets on level change or restart.
+The player body's outer ring is grey while activation is unavailable and cyan
+when Q can open a swap window. Opening a window fades the ring to grey over
+0.16 real seconds. After a successful swap, a cyan arc fills clockwise from
+12 o'clock, linearly with the existing six simulation seconds of recovery.
+When activation becomes available again, the full ring expands and shrinks
+once over 0.32 real seconds. This animation follows the currently possessed
+body, including the slow-motion focus redraw, and freezes during pause.
