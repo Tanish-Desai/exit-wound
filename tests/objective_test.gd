@@ -73,10 +73,19 @@ func run() -> void:
 	assert(arena.swap_to(carrier))
 	assert(carrier.key_mask == 1 and old.key_mask == 0)
 	assert(not arena.inflict_self_damage())
-	arena.swap_left = arena.normal_window
+	carrier.take_damage(1.0, old)
+	assert(arena.swap_left == 0.0, "Hits during recovery must not open a swap window")
+	assert(not arena.targeting_slowed)
+	var camera: Camera2D = arena.get_node("PlayerCamera")
+	assert(camera.desired_zoom() == camera.zoom_amount, "Recovery hits must not zoom the camera out")
 	assert(not arena.can_swap(old))
-	carrier.health = 0
-	assert(arena.can_swap(old), "Lethal damage must allow an escape during recovery")
+	carrier.take_damage(100.0, old)
+	assert(carrier.health == 0.0 and carrier.fatal_left > 0.0)
+	assert(arena.swap_recovery_left > 0.0 and arena.is_swap_window_open(), "Zero HP must override recovery")
+	assert(camera.desired_zoom() < camera.zoom_amount)
+	arena.swap_left = 0.0
+	assert(arena.is_swap_window_open(), "The living zero-HP body must retain its fatal escape regardless of the normal window")
+	assert(arena.can_swap(old))
 	assert(arena.swap_to(old))
 	assert(old.key_mask == 1, "Fatal carrier escape must preserve its key")
 	arena.queue_free()

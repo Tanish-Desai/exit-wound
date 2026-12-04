@@ -22,7 +22,7 @@ func _process(delta: float) -> void:
 	force_update_scroll()
 
 func desired_zoom() -> float:
-	if arena.finished or arena.swap_left <= 0.0:
+	if not arena.is_swap_window_open():
 		return zoom_amount
 	var reach: float = arena.emergency_range if arena.emergency else arena.normal_range
 	var offset: Vector2 = (global_position - arena.player.global_position).abs()

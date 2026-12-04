@@ -321,6 +321,16 @@ func inflict_self_damage() -> bool:
 	return true
 
 func _on_body_damaged(body: ArenaBody, attacker: ArenaBody) -> void:
+	# Zero HP always grants the body its last-chance escape, even in recovery.
+	if body == player and body.health <= 0.0 and body.alive and not finished:
+		if swap_left <= 0.0:
+			swap_left = body.fatal_left if body.fatal_left >= 0.0 else normal_window
+		select_target()
+		update_targeting_speed()
+		return
+	# Nonlethal hits during recovery must not activate any swap presentation.
+	if swap_recovery_left > 0.0:
+		return
 	if body == player and attacker != null and not finished:
 		# Enemy hits cannot shorten or downgrade an existing emergency window.
 		if swap_left <= 0.0 or not emergency:
@@ -329,13 +339,15 @@ func _on_body_damaged(body: ArenaBody, attacker: ArenaBody) -> void:
 		select_target()
 		update_targeting_speed()
 
+func is_swap_window_open() -> bool:
+	if finished or not is_instance_valid(player) or not player.alive:
+		return false
+	return player.health <= 0.0 or (swap_left > 0.0 and swap_recovery_left <= 0.0)
+
 func can_swap(target: ArenaBody) -> bool:
-	if finished or swap_left <= 0.0 or not is_instance_valid(target):
+	if not is_swap_window_open() or not is_instance_valid(target):
 		return false
 	if target == player or not target.alive or target.health <= 0.0:
-		return false
-	# A fatal escape remains possible, but Q cannot chain healthy bodies.
-	if swap_recovery_left > 0.0 and player.health > 0.0:
 		return false
 	if target.key_mask != 0 and target.health > target.max_health * carrier_possession_health:
 		return false
@@ -508,7 +520,7 @@ func _draw() -> void:
 				draw_line(Vector2(x, rect.position.y + 4), Vector2(x + 6, rect.end.y - 4), Color("655d7c"), 2.0)
 	if not is_instance_valid(player) or finished:
 		return
-	if swap_left > 0.0:
+	if is_swap_window_open():
 		var reach: float = emergency_range if emergency else normal_range
 		draw_arc(player.position, reach, 0.0, TAU, 96, Color(0.44, 0.94, 0.82, 0.22), 2.0)
 		for body: ArenaBody in bodies:
