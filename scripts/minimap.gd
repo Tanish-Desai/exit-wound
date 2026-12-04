@@ -109,4 +109,3 @@ func _draw() -> void:
 	var player_point: Vector2 = map_point(arena.player.global_position)
 	draw_circle(player_point, 4.0, Color("70efd0"))
 	draw_line(player_point, player_point + arena.player.facing * 8.0, Color.WHITE, 1.5, true)
-	draw_string(font, Vector2(14, size.y - 12), "● YOU    □ LOCKED    ✓ OPEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("b5c5cd"))
