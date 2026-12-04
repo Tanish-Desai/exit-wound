@@ -85,15 +85,17 @@ hides when swapping, expiry, or loss of eligible targets ends swap mode.
 Q subtracts 4 HP per press and opens a 3-second swap window with 240-pixel range.
 Nonlethal self-damage does not force the body to die. Self-damage is blocked
 while any swap window is open, including windows triggered by enemy hits.
-After swapping, a six-second simulation-time recovery blocks further swaps
-and Q. A lethal hit permits a last-chance swap during recovery; key carriers
-still require a wound. Once recovery and the current window end, Q is usable again. Full-health bodies without keys
+After swapping, a nine-second simulation-time recovery blocks further swaps
+and Q. Nonlethal hits are blocked from opening swap mode during recovery. At zero
+HP, the last-chance swap mode overrides recovery and ordinary window expiry
+until the body dies. Once recovery and the current window end, Q is usable again. Full-health bodies without keys
 are eligible during this emergency window, entering player control at 50% HP.
 Tainted targets keep their existing health. Enemy hits cannot downgrade this
 window. If Q reduces health to zero, a 3-second fatal countdown gives the player
 one last escape window. Repeating Q cannot reset that countdown.
 
-A lethal enemy hit grants the ordinary last-chance window before player death.
+A lethal enemy hit grants a last-chance escape before player death, including
+during recovery.
 If the player escapes a zero-health body, it dies immediately. If an enemy
 inherits a body with an active self-damage countdown, it dies when that countdown
 expires. Open all three colored gates and reach the exit to clear a level;
@@ -277,7 +279,25 @@ motion. HUD remains fixed; mouse aim and highlights use the camera transform.
 The player body's outer ring is grey while activation is unavailable and cyan
 when Q can open a swap window. Opening a window fades the ring to grey over
 0.16 real seconds. After a successful swap, a cyan arc fills clockwise from
-12 o'clock, linearly with the existing six simulation seconds of recovery.
+12 o'clock, linearly with the existing nine simulation seconds of recovery.
 When activation becomes available again, the full ring expands and shrinks
 once over 0.32 real seconds. This animation follows the currently possessed
 body, including the slow-motion focus redraw, and freezes during pause.
+
+## Last chance and Game Over
+
+At zero HP, the possessed body is drawn as a beating cyan heart during its
+last-chance swap window. It moves at 75% of normal-mode speed in real time (including slow motion) and cannot attack; swapping remains available
+under the existing rules. A failed escape triggers a 1.3-second real-time
+heart/skull flicker, settling on a skull. The defeat screen then fades in using the clear screen's Inter Black banner
+and outlined world, with red outlines and frame. Each death chooses one title:
+Body Less, Ghosted, Stranded, or Second Death. A small GAME OVER subtext sits
+below the title, with no decorative skull beneath it. Defeat titles use a
+shared, expanded letter proportions based on the CLEARED banner. Each title
+uses the same horizontal and vertical scaling, with 48 px side margins and
+word wrapping; shorter words are not independently stretched to fill a line. Music eases to 45% pitch/playback speed. R restarts the run. Presentation
+and its transition pause with gameplay; a fresh run restores normal music.
+
+A quick check is available with `godot --headless --path . --script
+res://tests/death_test.gd`. Without `--headless`, append `-- --screenshots` to
+capture the heart and Game Over presentation in `/tmp`.

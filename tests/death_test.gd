@@ -26,6 +26,7 @@ func run() -> void:
 	Engine.time_scale = 1.0
 	arena.player.update_player_movement(Vector2.RIGHT, 0.1)
 	assert((arena.player.velocity * 0.1).is_equal_approx(normal_displacement))
+	assert(arena.swap_recovery_seconds == 9.0)
 	arena.player.velocity = Vector2.ZERO
 	var before_move: Vector2 = arena.player.position
 	Input.action_press("move_right")
@@ -42,12 +43,23 @@ func run() -> void:
 	await capture("transform")
 	arena._process(1.0)
 	assert(outcome.game_over)
+	assert(outcome.GAME_OVER_PHRASES.has(outcome.game_over_phrase))
+	var chosen_phrase: String = outcome.game_over_phrase
+	outcome._process(0.1)
+	assert(outcome.game_over_phrase == chosen_phrase, "The chosen phrase must stay fixed throughout the screen")
+	var original_size: Vector2 = outcome.size
+	outcome.size = Vector2(640, 768)
+	outcome.game_over_phrase = "Second Death"
+	assert(outcome.defeat_paragraph().get_line_count() > 1, "Long titles must wrap in a narrower viewport")
+	outcome.size = original_size
+	outcome.game_over_phrase = chosen_phrase
 	outcome.transition_tween.custom_step(1.0)
 	root.get_node("Music")._process(3.0)
 	assert(is_equal_approx(root.get_node("Music").pitch_scale, 0.45))
 	await capture("game-over")
 	arena.load_level(0)
 	assert(not outcome.game_over and outcome.self_modulate == Color.WHITE)
+	assert(outcome.game_over_phrase.is_empty())
 	arena.queue_free()
 	await process_frame
 	print("Death: lethal window, heart/skull timing, red outcome, slowed music, and presentation reset passed")

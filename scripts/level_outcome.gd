@@ -2,6 +2,7 @@ extends Control
 
 const FONT_SIZE: int = 256
 const CLEAR_TEXT := "CLEARED"
+const GAME_OVER_PHRASES: Array[String] = ["Body Less", "Ghosted", "Stranded", "Second Death"]
 const CLEAR_INK := Color(1.0, 1.0, 1.0, 0.7)
 
 var text: String = "":
@@ -13,6 +14,7 @@ var clear_font := FontVariation.new()
 var transition_tween: Tween
 var blackout: ColorRect
 var game_over: bool = false
+var game_over_phrase: String = ""
 @onready var arena: Node2D = get_parent().get_parent()
 
 func _ready() -> void:
@@ -35,6 +37,7 @@ func new_transition() -> void:
 
 func reveal_level() -> void:
 	game_over = false
+	game_over_phrase = ""
 	self_modulate = Color.WHITE
 	new_transition()
 	modulate.a = 1.0
@@ -51,6 +54,8 @@ func show_clear(advance_after: bool) -> void:
 		transition_tween.tween_property(blackout, "modulate:a", 1.0, arena.clear_to_black_seconds)
 
 func show_game_over() -> void:
+	if not game_over:
+		game_over_phrase = GAME_OVER_PHRASES.pick_random()
 	game_over = true
 	self_modulate = Color("f05464")
 	new_transition()
@@ -112,12 +117,36 @@ func draw_clear_banner() -> void:
 		var width: float = font.get_string_size("YOU WIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		draw_string(font, Vector2((size.x - width) * 0.5, size.y * 0.72), "YOU WIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
 
+func defeat_letter_scale() -> Vector2:
+	var reference: Vector2 = clear_font.get_string_size(CLEAR_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
+	var reference_width: float = reference.x
+	# Use one shared width reference, so letters have identical proportions
+	# across phrases and individual words never need to be stretched to fit.
+	for phrase: String in GAME_OVER_PHRASES:
+		for word: String in phrase.to_upper().split(" "):
+			reference_width = maxf(reference_width, clear_font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	return Vector2(maxf(size.x - 96.0, 1.0) / reference_width, size.y * 0.30 / reference.y)
+
+func defeat_paragraph() -> TextParagraph:
+	var paragraph := TextParagraph.new()
+	paragraph.width = maxf(size.x - 96.0, 1.0) / defeat_letter_scale().x
+	paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	paragraph.add_string(game_over_phrase.to_upper(), clear_font, FONT_SIZE)
+	return paragraph
+
 func draw_defeat_banner() -> void:
-	var banner := "GAME OVER"
-	var text_size: Vector2 = clear_font.get_string_size(banner, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
-	var stretch := Vector2(size.x / text_size.x, size.y * 0.36 / text_size.y)
-	var top: float = (size.y - text_size.y * stretch.y) * 0.5
-	draw_set_transform(Vector2(0, top), 0.0, stretch)
-	draw_string(clear_font, Vector2(0, clear_font.get_ascent(FONT_SIZE)), banner, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, CLEAR_INK)
+	# Match CLEARED's heavy, expanded treatment with shared letter scaling.
+	var paragraph: TextParagraph = defeat_paragraph()
+	var letter_scale: Vector2 = defeat_letter_scale()
+	var height: float = paragraph.get_size().y * letter_scale.y
+	var top: float = maxf(32.0, (size.y - height - 112.0) * 0.5)
+	draw_set_transform(Vector2(48.0, top), 0.0, letter_scale)
+	paragraph.draw(get_canvas_item(), Vector2.ZERO, CLEAR_INK)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.5 - 72, size.y * 0.88), "R / RESTART", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+	var font: Font = ThemeDB.fallback_font
+	var subtext_y: float = top + height + 32.0
+	for line: int in range(2):
+		var caption: String = "GAME OVER" if line == 0 else "R / RESTART"
+		var width: float = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		draw_string(font, Vector2((size.x - width) * 0.5, subtext_y + line * 44.0), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)

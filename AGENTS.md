@@ -100,9 +100,10 @@ roguelike built around body swapping and inherited weapons.
 
 - Key carriers require 75% HP or less before possession, during all windows.
 - Normal swap range is 180 px; self-damage range is 240 px.
-- Swapping starts six simulation seconds of recovery, blocking Q and further
-  swaps. Lethal damage allows a last-chance swap during recovery, while carrier
-  wound requirements still apply. The 4 HP self-damage cost is unchanged.
+- Swapping starts nine simulation seconds of recovery, blocking Q and further
+  swaps and hit-triggered swap windows while HP is positive. At zero HP,
+  the living body always permits its last-chance swap mode regardless of
+  recovery or ordinary window expiry; fatal countdown expiry still kills it. The 4 HP self-damage cost is unchanged.
 - Level bounds are scene metadata; maps have branching district routes and
   sealed key pockets. Keep each key reachable before its matching gate.
 - A bottom-right minimap remembers explored terrain across swaps, respects
@@ -120,3 +121,17 @@ roguelike built around body swapping and inherited weapons.
   cyan over swap recovery, and pulse outward/inward once when ready again.
 - Recovery fill follows simulation time. Ring fade and heartbeat use real time
   and inherit pause. Preserve the existing swap and recovery rules.
+
+## Death presentation
+
+- At zero HP, replace the player's body visuals with a beating cyan heart
+  during the fatal countdown; allow movement at 75% of normal-mode speed in real time, even in slow motion, and swapping, but block attacks.
+- On defeat, flicker between heart and skull for 1.3 real seconds, then hold
+  the skull and fade into a red outlined Game Over screen matching the clear
+  screen's typography. Ease music down to 45% pitch and playback speed.
+- Death animation and outcome transition inherit pause. Restart restores the
+  normal presentation and music.
+
+- Defeat titles randomly select Body Less, Ghosted, Stranded, or Second Death
+  once per death, with a small GAME OVER subtext. No decorative skull beneath
+  the banner; the player's world-position skull remains.
