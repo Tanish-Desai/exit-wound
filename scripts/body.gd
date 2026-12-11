@@ -9,10 +9,18 @@ signal died(body: ArenaBody)
 
 @export var max_health: float = 100.0
 @export var player_controlled: bool = false
-@export var player_speed: float = 230.0
+@export var melee_player_speed: float = 260.0
+@export var gunner_player_speed: float = 200.0
+var player_speed: float:
+	get:
+		return gunner_player_speed if has_gun else melee_player_speed
 @export_range(0.1, 1.0, 0.05) var dead_swap_speed_multiplier: float = 0.75
 var movement_time_scale: float = 1.0
-@export var enemy_speed: float = 110.0
+@export var melee_enemy_speed: float = 140.0
+@export var gunner_enemy_speed: float = 80.0
+var enemy_speed: float:
+	get:
+		return gunner_enemy_speed if has_gun else melee_enemy_speed
 @export_range(0.05, 0.5, 0.01) var damage_flash_seconds: float = 0.12
 @export_group("Movement feel")
 @export_range(0.01, 1.0, 0.01) var player_acceleration_seconds: float = 0.12
