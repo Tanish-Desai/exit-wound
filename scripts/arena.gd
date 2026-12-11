@@ -58,6 +58,7 @@ var grid := AStarGrid2D.new()
 var swap_flash: float = 0.0
 var swap_from: Vector2
 var swap_end: Vector2
+@export var hp_drain_per_second: float = 2.0
 
 func _ready() -> void:
 	setup_input()
@@ -191,6 +192,16 @@ func _on_gate_unlocked(gate: KeyGate) -> void:
 
 func _physics_process(_delta: float) -> void:
 	update_objectives()
+	if not finished and is_instance_valid(player) and player.alive and player.health > 0.0:
+		player.health = maxf(0.0, player.health - hp_drain_per_second * _delta)
+		player.queue_redraw()
+
+		if player.health <= 0.0:
+			player.fatal_left = normal_window
+			if swap_left <= 0.0:
+				swap_left = normal_window
+			select_target()
+			update_targeting_speed()
 
 func update_objectives() -> void:
 	if finished or not is_instance_valid(player) or not player.alive or player.health <= 0.0:

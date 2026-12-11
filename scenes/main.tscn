@@ -1,13 +1,13 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://bc2f1avimn6gb"]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="Script" uid="uid://dv3cpn2bylhpm" path="res://scripts/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/menu.tscn" id="2"]
 
-[node name="Main" type="Node"]
+[node name="Main" type="Node" unique_id=1585710182]
 process_mode = 3
 script = ExtResource("1")
 
-[node name="MenuLayer" type="CanvasLayer" parent="."]
+[node name="MenuLayer" type="CanvasLayer" parent="." unique_id=1189760449]
 layer = 10
 
-[node name="Menu" parent="MenuLayer" instance=ExtResource("2")]
+[node name="Menu" parent="MenuLayer" unique_id=1925505711 instance=ExtResource("2")]
