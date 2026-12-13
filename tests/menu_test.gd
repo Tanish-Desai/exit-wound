@@ -49,6 +49,7 @@ func run() -> void:
 	await process_frame
 	var menu: Control = game.menu
 	var music: AudioStreamPlayer = root.get_node("Music")
+	await menu.transition_tween.finished
 	check(menu.visible and not is_instance_valid(game.arena), "Launch must show the start menu without running combat")
 	check(not music.playing, "The start menu must be silent")
 	check(not menu.resume_button.visible and menu.start_button.visible and menu.show_controls_button.visible, "Start menu must offer Start Game and Show Controls")
@@ -61,6 +62,8 @@ func run() -> void:
 	await escape()
 	check(not menu.controls_visible() and menu.visible, "Escape from controls must return to the menu")
 	menu.start_button.pressed.emit()
+	check(menu.visible and game.transitioning and not is_instance_valid(game.arena), "Starting must fade the title before creating combat")
+	await menu.transition_tween.finished
 	var arena: Node2D = game.arena
 	var opening_outcome: Control = arena.get_node("HUD/Outcome")
 	check(opening_outcome.blackout.modulate.a == 1.0, "A new run must start covered in black")
@@ -71,7 +74,7 @@ func run() -> void:
 	arena.enemy_motion_frozen = true
 	arena.enemy_attacks_disabled = true
 	await process_frame
-	check(not menu.visible and not paused and arena.hostile_count() == 12, "Start Game must begin level one and dismiss the menu")
+	check(not menu.visible and not paused and arena.hostile_count() == arena.bodies.size() - 1, "Start Game must begin the handcrafted level and dismiss the menu")
 	check(music.playing and not music.paused_mix, "Starting a run must play unfiltered music")
 	check(not AudioServer.is_bus_effect_enabled(music.music_bus_index, 0), "Gameplay must bypass the bass-cut filter")
 	check(arena.get_node("HUD").get_child_count() == 4, "Gameplay HUD must include objectives, minimap, swap symbol, and outcome announcement")
@@ -97,13 +100,17 @@ func run() -> void:
 	check(indicator.blink_period < warning_period, "Three-quarter checkpoint must pulse faster")
 	indicator.update_indicator(true, 0.3, 0.0)
 	await capture("swap-mode")
+	var camera: Camera2D = arena.get_node("PlayerCamera")
 	await escape()
+	var zoom_before_pause: Vector2 = game.pause_camera_zoom
 	check(paused and menu.visible and menu.resume_button.visible, "Escape during play must open the pause menu")
 	check(music.playing and music.paused_mix and music.pitch_scale == 1.0, "Pausing must keep music playing at its original pitch")
 	check(AudioServer.is_bus_effect_enabled(music.music_bus_index, 0) and AudioServer.is_bus_effect_enabled(music.music_bus_index, 1), "Pausing must enable both old-stereo filters")
 	var bass_cut: AudioEffectHighPassFilter = AudioServer.get_bus_effect(music.music_bus_index, 0)
 	check(bass_cut.cutoff_hz >= 500.0, "Paused music must remove bass below the midrange")
 	check(menu.start_button.visible and menu.show_controls_button.visible, "Pause menu must also offer Start Game and Show Controls")
+	await menu.transition_tween.finished
+	check(camera.zoom.is_equal_approx(zoom_before_pause * (1.0 - game.pause_zoom_out_fraction)), "Pause must ease the camera out relative to the existing swap zoom")
 	await capture("pause-menu")
 	var swap_left: float = arena.swap_left
 	var position: Vector2 = arena.player.position
@@ -117,14 +124,41 @@ func run() -> void:
 	menu.show_controls_button.pressed.emit()
 	await escape()
 	check(paused and not menu.controls_visible(), "Back from paused controls must preserve pause")
+	menu.start_button.pressed.emit()
+	check(menu.confirmation.visible and game.arena == arena and paused, "Restart must open a confirmation without discarding the run")
+	check(menu.confirmation.size.x <= 430.0 and menu.confirmation.size.y <= 200.0, "Run confirmations must stay compact")
+	menu.modal_tween.custom_step(0.2)
+	await capture("restart-confirmation")
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	Input.parse_input_event(tab)
+	await process_frame
+	check(root.gui_get_focus_owner() == menu.confirm_button, "Tab must keep keyboard focus inside the confirmation")
+	tab = tab.duplicate()
+	tab.pressed = false
+	Input.parse_input_event(tab)
+	await escape()
+	check(not menu.confirmation.visible and paused and game.arena == arena, "Escape must cancel a confirmation and preserve the paused run")
 	menu.resume_button.pressed.emit()
+	check(paused and menu.visible and game.transitioning, "Resume must keep combat frozen during its fade")
+	await menu.transition_tween.finished
 	check(not paused and not menu.visible and arena.selected == target, "Resume must preserve the selected swap target")
+	check(camera.zoom.is_equal_approx(zoom_before_pause), "Resume must restore the pre-pause camera zoom")
 	check(music.playing and not music.paused_mix and not AudioServer.is_bus_effect_enabled(music.music_bus_index, 0), "Resuming must restore the full music spectrum")
 	check(arena.swap_to(target), "The preserved swap must still succeed after resuming")
 	indicator.update_indicator(arena.targeting_slowed, 0.0, 0.0)
 	check(not indicator.visible, "Completing a swap must hide the indicator")
 	await escape()
+	var swap_effect: Node2D = arena.get_node_or_null("SwapFocus/Parasite")
+	var parasite_elapsed: float = swap_effect.elapsed if swap_effect != null else 0.0
+	await menu.transition_tween.finished
+	if swap_effect != null:
+		check(swap_effect.elapsed == parasite_elapsed, "Pause zoom must leave the active swap animation frozen")
 	menu.start_button.pressed.emit()
+	menu.confirm_button.pressed.emit()
+	await menu.transition_tween.finished
 	arena = game.arena
 	check(not paused and arena.level_index == 0 and arena.player.health == 100.0, "Start Game from pause must create a fresh run")
 	arena.enemy_motion_frozen = true
@@ -145,9 +179,11 @@ func run() -> void:
 	check(is_equal_approx(outcome.CLEAR_INK.a, 0.7), "The clear banner must use seventy percent opacity")
 	await capture("level-cleared")
 	await escape()
-	await create_timer(2.1, true, false, true).timeout
-	check(arena.level_index == 0 and arena.advancing, "Pausing a clear announcement must stop automatic level advancement")
+	var advance_left: float = arena.advance_timer.time_left
+	await create_timer(0.3, true, false, true).timeout
+	check(arena.level_index == 0 and arena.advancing and arena.advance_timer.time_left == advance_left, "Pausing a clear announcement must stop automatic level advancement")
 	game.resume_game()
+	await menu.transition_tween.finished
 	outcome.transition_tween.custom_step(arena.clear_hold_seconds)
 	outcome.transition_tween.custom_step(arena.clear_to_black_seconds * 0.5)
 	check(outcome.blackout.modulate.a > 0.0 and outcome.blackout.modulate.a < 1.0, "The clear screen must fade toward black before advancing")
@@ -161,7 +197,7 @@ func run() -> void:
 	check(arena.level_index == 1, "Level advancement must remain available after resuming")
 	check(not arena.level_cleared and arena.get_node("HUD/Outcome").text.is_empty(), "Loading the next level must restore the normal arena colors")
 	# Final-level completion uses the same treatment and retains the victory ending.
-	arena.load_level(2)
+	arena.load_level(arena.level_scenes.size() - 1)
 	reach_exit(arena)
 	check(arena.level_cleared and not arena.advancing and arena.get_node("HUD/Outcome").text == "CLEARED", "Final victory must hold the clear screen instead of loading another level")
 	outcome.transition_tween.custom_step(arena.clear_fade_seconds + 0.01)
@@ -172,6 +208,38 @@ func run() -> void:
 	Input.parse_input_event(restart)
 	await process_frame
 	check(game.arena.level_index == 0 and not menu.visible, "Restart must return directly to gameplay")
+	game.arena.player.die()
+	await escape()
+	check(not paused and not menu.visible, "Escape must not pause the defeat animation")
+	game.pause_game()
+	check(not paused and not menu.visible, "Direct pause requests must also be blocked after defeat")
+	game.arena._process(game.arena.death_sequence_seconds + 0.1)
+	check(game.arena.get_node("HUD/Outcome").game_over, "Defeat must reach the Game Over screen")
+	await escape()
+	check(not paused and not menu.visible, "Escape must not open pause over Game Over")
+	game.start_game()
+	game.pause_game()
+	menu.main_menu_button.pressed.emit()
+	check(menu.confirmation.visible and paused, "Quit to menu must confirm without ending the run")
+	menu.modal_tween.custom_step(0.2)
+	await capture("quit-confirmation")
+	menu.cancel_button.pressed.emit()
+	check(not menu.confirmation.visible and paused, "Cancel must return to the pause actions")
+	menu.main_menu_button.pressed.emit()
+	menu.confirm_button.pressed.emit()
+	await menu.transition_tween.finished
+	check(not is_instance_valid(game.arena) and not paused and menu.visible and not menu.paused_menu, "Confirmed quit must return to the title without retaining combat")
+	check(Engine.time_scale == 1.0 and not music.playing and not music.paused_mix, "Returning to title must reset simulation speed and music")
+	await menu.transition_tween.finished
+	var original_content_scale: Vector2i = root.content_scale_size
+	root.content_scale_size = Vector2i(640, 768)
+	root.size = Vector2i(640, 768)
+	await process_frame
+	await process_frame
+	await capture("menu-narrow")
+	check(menu.actions.position.y >= menu.heading.position.y + menu.heading.size.y, "Narrow menus must put actions below the title")
+	root.size = Vector2i(1152, 768)
+	root.content_scale_size = original_content_scale
 	game.queue_free()
 	await process_frame
 	check(not paused and Engine.time_scale == 1.0, "Exiting the game must not leak pause or slow motion")

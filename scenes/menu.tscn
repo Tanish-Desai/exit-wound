@@ -1,6 +1,24 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=10 format=3]
 
-[ext_resource type="Script" path="res://scripts/menu.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/menu.gd" id="menu"]
+[ext_resource type="Script" path="res://scripts/menu_backdrop.gd" id="backdrop"]
+[ext_resource type="Script" path="res://scripts/menu_heading.gd" id="heading"]
+[ext_resource type="Script" path="res://scripts/frosted_button.gd" id="button"]
+[ext_resource type="Shader" path="res://shaders/menu_pause.gdshader" id="pause_shader"]
+[ext_resource type="Shader" path="res://shaders/menu_glass.gdshader" id="glass_shader"]
+
+[sub_resource type="ShaderMaterial" id="PauseMaterial"]
+shader = ExtResource("pause_shader")
+
+[sub_resource type="ShaderMaterial" id="ControlsGlass"]
+shader = ExtResource("glass_shader")
+shader_parameter/base_tint = Color(0.055, 0.095, 0.10, 0.87)
+shader_parameter/blur_lod = 4.0
+
+[sub_resource type="ShaderMaterial" id="ConfirmationGlass"]
+shader = ExtResource("glass_shader")
+shader_parameter/base_tint = Color(0.09, 0.15, 0.16, 0.62)
+shader_parameter/blur_lod = 4.0
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -9,19 +27,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1")
+script = ExtResource("menu")
 
-[node name="Backdrop" type="ColorRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.035, 0.065, 0.08, 0.97)
-mouse_filter = 2
-
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Backdrop" type="Control" parent="."]
+show_behind_parent = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -29,75 +38,60 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+script = ExtResource("backdrop")
 
-[node name="Content" type="VBoxContainer" parent="Center"]
-custom_minimum_size = Vector2(560, 0)
-layout_mode = 2
-theme_override_constants/separation = 18
+[node name="PausedWorld" type="ColorRect" parent="Backdrop"]
+visible = false
+material = SubResource("PauseMaterial")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Eyebrow" type="Label" parent="Center/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.44, 0.94, 0.82, 1)
-theme_override_font_sizes/font_size = 20
-text = "N P C"
-horizontal_alignment = 1
+[node name="Heading" type="Control" parent="."]
+layout_mode = 0
+mouse_filter = 2
+script = ExtResource("heading")
 
-[node name="Heading" type="Label" parent="Center/Content"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 36
-text = "exit-wound"
-horizontal_alignment = 1
+[node name="GlassCapture" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
-[node name="Subtitle" type="Label" parent="Center/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.57, 0.67, 0.69, 1)
-theme_override_font_sizes/font_size = 17
-text = "One occupant. Many bodies."
-horizontal_alignment = 1
-
-[node name="Accent" type="HSeparator" parent="Center/Content"]
-layout_mode = 2
-
-[node name="Actions" type="VBoxContainer" parent="Center/Content"]
-layout_mode = 2
+[node name="Actions" type="VBoxContainer" parent="."]
+layout_mode = 0
 theme_override_constants/separation = 12
 
-[node name="Resume" type="Button" parent="Center/Content/Actions"]
-custom_minimum_size = Vector2(0, 52)
+[node name="Resume" type="Button" parent="Actions"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-text = "Resume"
+text = "RESUME"
+script = ExtResource("button")
 
-[node name="Start" type="Button" parent="Center/Content/Actions"]
-custom_minimum_size = Vector2(0, 52)
+[node name="Start" type="Button" parent="Actions"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-text = "Start Game"
+text = "START RUN"
+script = ExtResource("button")
 
-[node name="ShowControls" type="Button" parent="Center/Content/Actions"]
-custom_minimum_size = Vector2(0, 52)
+[node name="ShowControls" type="Button" parent="Actions"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-text = "Show Controls"
+text = "CONTROLS"
+script = ExtResource("button")
 
-[node name="Controls" type="VBoxContainer" parent="Center/Content"]
-visible = false
+[node name="MainMenu" type="Button" parent="Actions"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-theme_override_constants/separation = 18
+text = "QUIT TO MENU"
+script = ExtResource("button")
 
-[node name="Bindings" type="GridContainer" parent="Center/Content/Controls"]
+[node name="Quit" type="Button" parent="Actions"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-theme_override_constants/h_separation = 48
-theme_override_constants/v_separation = 8
-columns = 2
-
-[node name="SwapHelp" type="Label" parent="Center/Content/Controls"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.57, 0.67, 0.69, 1)
-theme_override_font_sizes/font_size = 16
-text = "Taking a hit opens a swap window. Q costs 4 HP for a longer one.\nSwap range: 180 px; Q range: 240 px. Sealed walls block swaps.\nKey carriers need 75% HP or less to possess. Or kill them for the key.\nAfter swapping: 9 seconds recovery. Zero HP always allows a last escape.\nKeys stay with bodies. Approach matching gates; open all three, then EXIT."
-
-[node name="Back" type="Button" parent="Center/Content/Controls"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-text = "Back"
+text = "QUIT"
+script = ExtResource("button")
 
 [node name="Version" type="Label" parent="."]
 layout_mode = 1
@@ -108,10 +102,149 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -160.0
 offset_top = -44.0
-offset_right = -24.0
+offset_right = -28.0
 offset_bottom = -18.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.57, 0.67, 0.69, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.54, 0.61, 0.60, 1)
+theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
+mouse_filter = 2
+
+[node name="Controls" type="Control" parent="."]
+visible = false
+layout_mode = 0
+
+[node name="Glass" type="ColorRect" parent="Controls"]
+material = SubResource("ControlsGlass")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="Controls"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="Content" type="VBoxContainer" parent="Controls/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="Controls/Margin/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "THE CONTROLS."
+
+[node name="Scroll" type="ScrollContainer" parent="Controls/Margin/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Body" type="VBoxContainer" parent="Controls/Margin/Content/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="Bindings" type="GridContainer" parent="Controls/Margin/Content/Scroll/Body"]
+layout_mode = 2
+theme_override_constants/h_separation = 36
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="SwapHelp" type="Label" parent="Controls/Margin/Content/Scroll/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.64, 0.73, 0.72, 1)
+theme_override_font_sizes/font_size = 15
+text = "Taking a hit opens a swap window. Q costs 4 HP for a longer one.\nSwap range: 180 px; Q range: 240 px. Sealed walls block swaps.\nKey carriers need 75% HP or less to possess. Or kill them for the key.\nAfter swapping: 9 seconds recovery. Zero HP always allows a last escape.\nKeys stay with bodies. Open all three matching gates, then reach EXIT."
+autowrap_mode = 2
+
+[node name="Back" type="Button" parent="Controls/Margin/Content"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "BACK"
+script = ExtResource("button")
+
+[node name="ModalShade" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.22)
+
+[node name="ModalCapture" type="BackBufferCopy" parent="."]
+visible = false
+copy_mode = 2
+
+[node name="Confirmation" type="Control" parent="."]
+visible = false
+layout_mode = 0
+
+[node name="Glass" type="ColorRect" parent="Confirmation"]
+material = SubResource("ConfirmationGlass")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="Confirmation"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 22
+
+[node name="Content" type="VBoxContainer" parent="Confirmation/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Confirmation/Margin/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 27
+text = "START OVER?"
+
+[node name="Message" type="Label" parent="Confirmation/Margin/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.73, 0.81, 0.80, 1)
+theme_override_font_sizes/font_size = 15
+text = "Your current run will be lost."
+
+[node name="Buttons" type="HBoxContainer" parent="Confirmation/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Cancel" type="Button" parent="Confirmation/Margin/Content/Buttons"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "CANCEL"
+script = ExtResource("button")
+
+[node name="Confirm" type="Button" parent="Confirmation/Margin/Content/Buttons"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "RESTART"
+script = ExtResource("button")

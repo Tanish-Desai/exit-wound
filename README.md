@@ -35,15 +35,23 @@ or plugins are required.
 - K: toggle enemy attacks (cancels pending punches; enemies can still move).
 
 The two dev toggles are independent, leave player controls active, and reset
-on restart. Keybindings and swap instructions live under **Show Controls** in
+on restart. Keybindings and swap instructions live under **Controls** in
 the start and pause menus. The upper-left HUD shows three large colored key
 icons, brightening when carried or used to open their gate. Gameplay has no
 bottom text tips or numeric swap cooldown label.
 
-Both menus offer **Start Game** and **Show Controls**. The pause menu also offers
-**Resume**; Start Game begins a fresh run. Pausing freezes combat, swap/fatal
-countdowns, slow-motion transitions, and the level-clear timer. Resume preserves
-the current body, window, and selected target. The bottom-right version label
+The title menu offers **Start Run**, **Controls**, and **Quit**, beside the large
+EXIT WOUND lettering. The pause menu uses **STILL HERE / PAUSED**, with **Resume**,
+**Restart Run**, **Controls**, and **Quit to Menu**. Restart and leaving the run
+open small translucent confirmations; Escape cancels them. Outlined grey-cyan
+buttons and panels blur the scenery behind them.
+
+Pausing freezes combat, swap/fatal countdowns, slow-motion transitions, swap
+animations, and the level-clear timer. The menu fades in while the camera eases
+out by 12%; Resume fades directly back into play and restores the pre-pause zoom,
+including swap framing. The body, window, and selected target are preserved.
+Tune `pause_zoom_out_fraction` on Main and `fade_seconds` on Menu. These menu
+transitions use real time while gameplay stays paused. The bottom-right version label
 comes from `application/config/version` in `project.godot` (currently 0.1.0).
 
 The start menu is silent. Gameplay starts the music; pausing keeps the same
@@ -152,9 +160,10 @@ wall-independent swapping, occupant/body state, emergency penalties, fatal
 countdowns, defeat, and exit progression. The combat checks use the original
 arena as an isolated fixture; objective checks solve all three current layouts.
 Combat feel still needs hands-on playtesting.
-The menu checks cover startup, controls navigation, pause/resume, restarting,
-paused level advancement, the swap indicator's fade checkpoints, clear-screen
-font weight/opacity, and music playback/filter routing.
+The menu checks cover startup, controls navigation, pause/resume fades and zoom,
+confirmation cancellation and keyboard focus, restarting and returning to title,
+narrow layouts, frozen swap animations and level advancement, the swap indicator's
+fade checkpoints, clear-screen font weight/opacity, and music playback/filter routing.
 The lightweight objective check loads all three layouts, checks spawn clearance,
 key/gate/exit reachability, the wounded-carrier rule, recovery, and fatal key
 transfer. Balance changes are intended for hands-on feedback; the old extended
