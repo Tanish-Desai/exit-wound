@@ -320,9 +320,3 @@ position = Vector2(880, 300)
 [node name="District3Enemy2" parent="Bodies" unique_id=1808929354 instance=ExtResource("body")]
 position = Vector2(560, 600)
 has_gun = true
-
-[node name="TankBoss" parent="Bodies" unique_id=1522382164 instance=ExtResource("body")]
-position = Vector2(541, 1041)
-scale = Vector2(2, 2)
-max_health = 500.0
-is_boss = true

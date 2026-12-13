@@ -45,9 +45,34 @@ var enemy_speed: float:
 @export var bullet_speed: float = 650.0
 @export_range(0.0, 1000.0, 10.0) var sense_distance: float = 180.0
 @export_range(0.0, 1000.0, 10.0) var gun_engage_distance: float = 200.0
+
 @export_group("Boss")
 @export var is_boss: bool = false
 @export var boss_possession_duration: float = 3.0
+
+@export_group("Boss Dash")
+@export var dash_trigger_distance: float = 250.0
+@export var dash_telegraph_time: float = 0.8
+@export var dash_speed: float = 850.0
+@export var dash_duration: float = 0.35
+@export var dash_recovery_time: float = 1.0
+@export var dash_cooldown: float = 2.5
+@export var dash_damage: float = 2.0
+@export var dash_hit_radius: float = 25.0
+@export var dash_knockback: float = 700.0
+
+enum BossDashState {
+	NONE,
+	TELEGRAPH,
+	DASHING,
+	RECOVERY
+}
+
+var boss_dash_state: BossDashState = BossDashState.NONE
+var boss_dash_timer: float = 0.0
+var boss_dash_cooldown_left: float = 0.0
+var boss_dash_direction: Vector2 = Vector2.ZERO
+var boss_dash_has_hit: bool = false
 
 var aggro: bool = false
 
@@ -109,11 +134,26 @@ func _physics_process(delta: float) -> void:
 		update_enemy(delta)
 		apply_enemy_spacing(delta)
 	move_and_slide()
+	if is_boss and boss_dash_state == BossDashState.DASHING:
+		if not boss_dash_has_hit:
+			for i in range(get_slide_collision_count()):
+				var collision := get_slide_collision(i)
+				var target := collision.get_collider() as ArenaBody
+				if target == null or not target.alive:
+					continue
+				if target.player_controlled == player_controlled:
+					continue
+				target.take_damage(dash_damage, self)
+				target.velocity = boss_dash_direction * dash_knockback
+				boss_dash_has_hit = true
+				break
 	if has_gun:
 		update_aim_guide()
 	queue_redraw()
 
 func update_enemy(delta: float) -> void:
+	if update_boss_dash(delta):
+		return
 	var previous_velocity: Vector2 = velocity
 	choose_enemy_velocity(delta)
 	var desired_velocity: Vector2 = velocity
@@ -199,6 +239,8 @@ func choose_enemy_velocity(delta: float) -> void:
 func apply_enemy_spacing(delta: float) -> void:
 	if player_controlled or arena.enemy_motion_frozen or arena.minimum_enemy_distance <= 0.0:
 		return
+	if is_boss and boss_dash_state == BossDashState.DASHING:
+		return
 	var gap: float = arena.minimum_enemy_distance
 	for other: ArenaBody in arena.bodies:
 		if other == self or not other.alive or other.player_controlled:
@@ -217,6 +259,61 @@ func apply_enemy_spacing(delta: float) -> void:
 		if distance < gap:
 			velocity -= toward * minf((gap - distance) * 6.0, enemy_speed)
 	velocity = velocity.limit_length(enemy_speed)
+
+func update_boss_dash(delta: float) -> bool:
+	if not is_boss or player_controlled:
+		return false
+	var target: ArenaBody = arena.player
+	if not is_instance_valid(target) or not target.alive:
+		return false
+	boss_dash_cooldown_left = maxf(0.0, boss_dash_cooldown_left - delta)
+	match boss_dash_state:
+		BossDashState.NONE:
+			velocity = Vector2.ZERO
+			boss_dash_has_hit = false
+			if boss_dash_cooldown_left <= 0.0:
+				var distance := global_position.distance_to(target.global_position)
+				if distance <= dash_trigger_distance and arena.has_clear_strike(self, target):
+					boss_dash_direction = global_position.direction_to(target.global_position)
+					facing = boss_dash_direction
+					boss_dash_state = BossDashState.TELEGRAPH
+					boss_dash_timer = dash_telegraph_time
+					queue_redraw()
+					return true
+			return false
+		BossDashState.TELEGRAPH:
+			velocity = Vector2.ZERO
+			boss_dash_timer -= delta
+			if boss_dash_timer <= 0.0:
+				boss_dash_state = BossDashState.DASHING
+				boss_dash_timer = dash_duration
+				boss_dash_has_hit = false
+			return true
+		BossDashState.DASHING:
+			velocity = boss_dash_direction * dash_speed
+			boss_dash_timer -= delta
+			if boss_dash_timer <= 0.0:
+				boss_dash_state = BossDashState.RECOVERY
+				boss_dash_timer = dash_recovery_time
+				velocity = Vector2.ZERO
+			return true
+		BossDashState.RECOVERY:
+			velocity = Vector2.ZERO
+			boss_dash_timer -= delta
+			if boss_dash_timer <= 0.0:
+				boss_dash_state = BossDashState.NONE
+				boss_dash_cooldown_left = dash_cooldown
+			return true
+	return false
+
+func reset_boss_dash() -> void:
+	boss_dash_state = BossDashState.NONE
+	boss_dash_timer = 0.0
+	boss_dash_cooldown_left = 0.0
+	boss_dash_direction = Vector2.ZERO
+	boss_dash_has_hit = false
+	velocity = Vector2.ZERO
+	queue_redraw()
 
 func start_ejection(direction: Vector2, force: float, duration: float) -> void:
 	ejection_velocity = direction.normalized() * force
@@ -371,6 +468,13 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 			canvas.draw_line(Vector2.ZERO, to_local(aim_end), Color(0.94, 0.67, 0.44, 0.45), 1.0)
 	if punch_flash > 0.0:
 		canvas.draw_arc(Vector2.ZERO, punch_range - 8.0, facing.angle() - 0.8, facing.angle() + 0.8, 16, tint, 4.0)
+	if is_boss and boss_dash_state == BossDashState.TELEGRAPH:
+		draw_line(
+			Vector2.ZERO,
+			boss_dash_direction * 300.0,
+			Color.RED,
+			5.0
+		)
 	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color("293943"))
 	canvas.draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), tint)
 	if fatal_left >= 0.0:

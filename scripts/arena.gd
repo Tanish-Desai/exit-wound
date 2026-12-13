@@ -3,8 +3,8 @@ extends Node2D
 signal restart_requested
 signal level_loaded
 
-const LEVELS: Array[String] = ["res://scenes/levels/level_1.tscn", "res://scenes/levels/level_2.tscn", "res://scenes/levels/level_3.tscn"]
-@export var level_scenes: Array[PackedScene] = [preload(LEVELS[0]), preload(LEVELS[1]), preload(LEVELS[2])]
+const LEVELS: Array[String] = ["res://scenes/levels/level_1.tscn", "res://scenes/levels/level_2.tscn", "res://scenes/levels/level_3.tscn", "res://scenes/levels/level_boss.tscn"]
+@export var level_scenes: Array[PackedScene] = [preload(LEVELS[0]), preload(LEVELS[1]), preload(LEVELS[2]), preload(LEVELS[3])]
 var level_index: int = 0
 var advancing: bool = false
 var advance_timer: Timer
@@ -65,6 +65,16 @@ var swap_end: Vector2
 @export var boss_ejection_force: float = 500.0
 @export var boss_ejection_duration: float = 0.35
 
+@export_group("Enemy Spawner")
+@export var enemy_scene: PackedScene
+@export var spawn_interval: float = 5.0
+@export var max_spawned_enemies: int = 4
+@export var spawn_radius: float = 400.0
+
+var boss_active: bool = false
+var boss: ArenaBody = null
+var spawn_timer: Timer
+
 var boss_possession_left: float = 0.0
 var ejected_boss: ArenaBody = null
 
@@ -76,6 +86,11 @@ func _ready() -> void:
 	advance_timer.ignore_time_scale = true
 	advance_timer.timeout.connect(_advance_level)
 	add_child(advance_timer)
+	spawn_timer = Timer.new()
+	spawn_timer.wait_time = spawn_interval
+	spawn_timer.one_shot = false
+	spawn_timer.timeout.connect(spawn_enemy)
+	add_child(spawn_timer)
 	load_level(0)
 
 func load_level(index: int) -> void:
@@ -137,6 +152,8 @@ func load_level(index: int) -> void:
 		var body := child as ArenaBody
 		bodies.append(body)
 		body.arena = self
+		if body.is_boss:
+			start_boss_encounter(body)
 		if not body.damaged.is_connected(_on_body_damaged):
 			body.damaged.connect(_on_body_damaged)
 			body.died.connect(_on_body_died)
@@ -190,6 +207,39 @@ func rebuild_navigation() -> void:
 	for body: ArenaBody in bodies:
 		body.route.clear()
 		body.path_left = 0.0
+
+func start_boss_encounter(boss_body: ArenaBody) -> void:
+	boss = boss_body
+	boss_active = true
+	spawn_timer.start()
+
+func stop_boss_encounter() -> void:
+	boss_active = false
+	spawn_timer.stop()
+
+func spawn_enemy() -> void:
+	if not boss_active or not is_instance_valid(boss):
+		return
+	if not boss.alive:
+		stop_boss_encounter()
+		return
+	var alive_enemies := 0
+	for body in bodies:
+		if is_instance_valid(body) and body.alive and not body.is_boss:
+			alive_enemies += 1
+	if alive_enemies >= max_spawned_enemies:
+		return
+	var enemy := enemy_scene.instantiate() as ArenaBody
+	if enemy == null:
+		return
+	$Bodies.add_child(enemy)
+	var angle := randf() * TAU
+	var offset := Vector2.RIGHT.rotated(angle) * spawn_radius
+	enemy.global_position = boss.global_position + offset
+	enemy.arena = self
+	enemy.damaged.connect(_on_body_damaged)
+	enemy.died.connect(_on_body_died)
+	bodies.append(enemy)
 
 func _on_gate_unlocked(gate: KeyGate) -> void:
 	opened_keys |= 1 << gate.key_id
@@ -390,6 +440,7 @@ func swap_to(target: ArenaBody) -> bool:
 		target.health = target.max_health * 0.5
 	if target.is_boss:
 		target.health = clamp(target.health - target.max_health * 0.1, target.max_health * 0.1, target.max_health)
+		target.reset_boss_dash()
 	old_body.set_controlled(false)
 	target.set_controlled(true)
 	player = target
@@ -562,6 +613,9 @@ func _on_body_died(body: ArenaBody) -> void:
 		player.queue_redraw()
 	select_target()
 	update_targeting_speed()
+	
+	if body == boss:
+		stop_boss_encounter()
 
 func clear_level() -> void:
 	if finished:

@@ -1,0 +1,63 @@
+[gd_scene format=3 uid="uid://c04107w1g0fi3"]
+
+[ext_resource type="PackedScene" uid="uid://bhgk2guwb7ary" path="res://scenes/body.tscn" id="body"]
+[ext_resource type="Script" uid="uid://djumcric8gjau" path="res://scripts/level_exit.gd" id="exit"]
+
+[sub_resource type="RectangleShape2D" id="North"]
+size = Vector2(3408, 24)
+
+[sub_resource type="RectangleShape2D" id="South"]
+size = Vector2(3408, 24)
+
+[sub_resource type="RectangleShape2D" id="West"]
+size = Vector2(24, 2016)
+
+[sub_resource type="RectangleShape2D" id="East"]
+size = Vector2(24, 2016)
+
+[node name="Layout" type="Node2D" unique_id=1155801008]
+metadata/level_bounds = Rect2(0, 0, 3360, 2016)
+
+[node name="Walls" type="StaticBody2D" parent="." unique_id=676745059]
+collision_mask = 2
+
+[node name="North" type="CollisionShape2D" parent="Walls" unique_id=614274176]
+position = Vector2(1003.25, -12)
+scale = Vector2(0.6, 0.6)
+shape = SubResource("North")
+
+[node name="South" type="CollisionShape2D" parent="Walls" unique_id=842696614]
+position = Vector2(1003.25, 1212.25)
+scale = Vector2(0.6, 0.6)
+shape = SubResource("South")
+
+[node name="West" type="CollisionShape2D" parent="Walls" unique_id=2090460752]
+position = Vector2(-12, 600)
+scale = Vector2(0.6, 0.6)
+shape = SubResource("West")
+
+[node name="East" type="CollisionShape2D" parent="Walls" unique_id=806053378]
+position = Vector2(2018.5, 600)
+scale = Vector2(0.6, 0.6)
+shape = SubResource("East")
+
+[node name="SealedWalls" type="StaticBody2D" parent="." unique_id=849149692]
+collision_mask = 2
+
+[node name="Gates" type="Node2D" parent="." unique_id=554361690]
+
+[node name="Exit" type="Node2D" parent="." unique_id=1216054664]
+position = Vector2(276, 205)
+script = ExtResource("exit")
+
+[node name="Bodies" type="Node2D" parent="." unique_id=1856050602]
+
+[node name="PlayerBody" parent="Bodies" unique_id=749765082 instance=ExtResource("body")]
+position = Vector2(1500.8, 1176)
+player_controlled = true
+
+[node name="TankBoss" parent="Bodies" unique_id=1522382164 instance=ExtResource("body")]
+position = Vector2(541, 1041)
+scale = Vector2(2, 2)
+max_health = 1000.0
+is_boss = true
