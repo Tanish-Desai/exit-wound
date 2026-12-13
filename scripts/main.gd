@@ -51,8 +51,8 @@ func start_game(scene: PackedScene = ARENA) -> void:
 	Music.start_gameplay()
 
 func restart_game() -> void:
-	if is_instance_valid(arena) and arena.has_method("retry_lesson"):
-		arena.retry_lesson()
+	if is_instance_valid(arena) and arena.has_method("restart_tutorial"):
+		arena.restart_tutorial()
 	elif is_instance_valid(arena) and arena.finished and not arena.level_cleared:
 		arena.restart_level()
 	else:

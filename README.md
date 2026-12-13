@@ -71,25 +71,30 @@ and restores the existing swap slow-motion pitch behavior.
 
 ## Tutorial
 
-Choose **Learn to Play** for a short, replayable practice level. Sixteen small
-drills introduce movement and HP drain, fists, hit-triggered swapping, recovery,
-guns and dodging, Q, mouse-wheel selection through ordinary cover, sealed barriers,
-both methods of acquiring keys, all three gates, the minimap, fatal escapes,
-boss dashes and timed boss possession/ejection, and the exit objective. Each drill
-checks the actual action before offering Continue. The swap-to-recovery and
-red/blue/yellow gate sequence retain their preceding body and key consequences.
+Choose **Learn to Play** for one continuous handcrafted training level. Move
+straight into play and follow the floor arrows: a sparring guard, a counter that
+can only be crossed by swapping, three key gates, an optional last-chance pad,
+then EXIT. Bodies, wounds, keys, opened gates and explored terrain persist
+throughout. There are no instruction pages, Continue
+buttons, drill resets or scripted pauses.
 
-Instructions wait safely for **Try It**, and successful drills stop combat while
-the result is explained. Active practice uses the real damage, HP drain, windows,
-ranges and recovery; passive sparring partners isolate the early lessons and the
-practice boss has reduced HP. Failed attempts can always be retried with **R** or
-**Retry Lesson**. Tutorial instructions and HP feedback are confined to this level.
+Short location and action tips appear in compact frosted-glass boxes with black
+outlines. They explain controls when useful, including hit windows, Q, wheel
+selection, weapon inheritance, recovery, both key methods, sealed barriers,
+and heart escapes. Tips never consume combat input.
 
-**Skip Tutorial** stays in the upper-right corner, including after a failed drill.
-Both skipping and completing training start level 1 with full HP, fists and no
-keys. **Start Run** on the title menu still starts gameplay directly. Esc uses
-the existing pause menu; restarting the run from that menu starts normal gameplay.
-F6 on `scenes/tutorial.tscn` runs training directly for development.
+Training uses the real costs, ranges, recovery and health drain. Early guards
+have gentler attacks. If the player's heart expires, the same body revives in
+place with its equipment and keys; gates, other bodies and exploration are
+untouched. Required practice hosts can revive if lost. Standing still on the
+cyan HEART TEST pad activates a safe lethal-damage example. The tutorial has
+no boss or reinforcements.
+
+**Skip Tutorial** stays in the upper-right corner. Both skipping and reaching
+EXIT after opening the three gates start level 1 with full HP, fists and no
+keys. **Start Run** on the title menu still starts gameplay directly. Esc pauses normally;
+R explicitly restarts the whole tutorial. F6 on `scenes/tutorial.tscn` runs
+training directly for development.
 
 Run the brief tutorial check with `godot --headless --path . --script
 res://tests/tutorial_test.gd`. On a display, omit `--headless` and append
@@ -223,8 +228,8 @@ The bottom-right minimap remembers explored terrain for the current level,
 including across possession changes. Sealed walls and closed gates block
 exploration reveal; ordinary cover is mapped through. Colored squares mark
 discovered locked gates, and checked rings mark opened gates. The mint dot and
-heading line show your current body. The minimap has no legend. EXIT is always marked as a destination,
-turning mint when all three gates are open. Exploration resets on level change
+heading line show your current body. The minimap is compact with a translucent background and no legend.
+EXIT is never marked, including after exploration or unlocking. Exploration resets on level change
 or restart and pauses with gameplay. Tune `reveal_radius` on HUD → Minimap.
 
 Crowd readability: select the Arena root in the inspector to tune

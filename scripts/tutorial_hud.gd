@@ -1,19 +1,11 @@
 extends Control
-## Tutorial-only instructions; the normal run keeps its minimal HUD.
+## Non-modal, location-aware tips. These never stop the game or capture attacks.
 
-signal action_requested
-signal retry_requested
 signal skip_requested
 
-const INK := Color("70efd0")
-var panel := PanelContainer.new()
-var progress := Label.new()
-var title := Label.new()
-var explanation := Label.new()
-var task := Label.new()
-var feedback := Label.new()
-var action := Button.new()
-var retry := Button.new()
+const GLASS: Shader = preload("res://shaders/tutorial_glass.gdshader")
+var tip: Dictionary
+var notice: Dictionary
 var skip := Button.new()
 @onready var arena: Node2D = get_parent().get_parent()
 
@@ -21,108 +13,116 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ui_theme := Theme.new()
 	ui_theme.default_font = preload("res://assets/fonts/Inter-Variable.ttf")
-	ui_theme.default_font_size = 16
-	ui_theme.set_color("font_color", "Label", Color("e3eee9"))
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var button_style := StyleBoxFlat.new()
-		button_style.bg_color = Color("142a29") if state in ["hover", "pressed"] else Color("101c20")
-		button_style.border_color = INK if state in ["hover", "focus"] else Color("425a5c")
-		button_style.set_border_width_all(1)
-		button_style.content_margin_left = 14
-		button_style.content_margin_right = 14
-		ui_theme.set_stylebox(state, "Button", button_style)
-	ui_theme.set_color("font_color", "Button", INK)
-	ui_theme.set_color("font_disabled_color", "Button", Color("748988"))
+	ui_theme.default_font_size = 17
+	ui_theme.set_color("font_color", "Label", Color("eff5f2"))
 	theme = ui_theme
-	var surface := StyleBoxFlat.new()
-	surface.bg_color = Color(0.025, 0.05, 0.06, 0.97)
-	surface.border_color = Color("486c6c")
-	surface.set_border_width_all(1)
-	surface.content_margin_left = 20
-	surface.content_margin_right = 20
-	surface.content_margin_top = 14
-	surface.content_margin_bottom = 14
-	panel.add_theme_stylebox_override("panel", surface)
-	add_child(panel)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 7)
-	panel.add_child(content)
-	for label: Label in [progress, title, explanation, task, feedback]:
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		content.add_child(label)
-	progress.add_theme_font_size_override("font_size", 12)
-	progress.add_theme_color_override("font_color", Color("91aaa9"))
-	title.add_theme_font_size_override("font_size", 23)
-	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	task.add_theme_color_override("font_color", INK)
-	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	feedback.add_theme_font_size_override("font_size", 14)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 12)
-	content.add_child(buttons)
-	for button: Button in [action, retry]:
-		button.custom_minimum_size = Vector2(150, 40)
-		buttons.add_child(button)
-	retry.text = "RETRY LESSON / R"
-	action.pressed.connect(func() -> void: action_requested.emit())
-	retry.pressed.connect(func() -> void: retry_requested.emit())
+	# Capture the world once, before drawing either glass box or the skip button.
+	var capture := BackBufferCopy.new()
+	capture.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	add_child(capture)
+	tip = make_card("Tip")
+	notice = make_card("Notice")
+	notice.panel.hide()
+	notice.glass.hide()
+	var skip_glass := ColorRect.new()
+	skip_glass.material = glass_material()
+	skip_glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skip_glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	skip_glass.show_behind_parent = true
 	skip.name = "SkipTutorial"
 	skip.text = "SKIP TUTORIAL  >"
-	skip.custom_minimum_size = Vector2(190, 44)
+	skip.custom_minimum_size = Vector2(184, 44)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	skip.add_theme_color_override("font_color", Color("dfebe7"))
+	skip.add_theme_color_override("font_hover_color", Color("70efd0"))
+	skip.add_child(skip_glass)
 	add_child(skip)
+	skip.resized.connect(func() -> void: skip_glass.material.set_shader_parameter("surface_size", skip.size))
 	skip.pressed.connect(func() -> void: skip_requested.emit())
 	resized.connect(layout_hud)
-	panel.minimum_size_changed.connect(layout_hud)
 	layout_hud()
 
-func show_lesson(index: int, total: int, lesson: Dictionary) -> void:
-	progress.text = "TUTORIAL  /  %02d OF %02d  /  PRACTICE RESETS BETWEEN DRILLS" % [index + 1, total]
-	title.text = lesson.title
-	explanation.text = lesson.explanation
-	task.text = lesson.task
-	feedback.text = "Read first. Time and enemies wait until you press TRY IT."
-	action.text = "TRY IT"
-	action.disabled = false
-	retry.disabled = false
-	action.release_focus()
+func glass_material() -> ShaderMaterial:
+	var surface := ShaderMaterial.new()
+	surface.shader = GLASS
+	return surface
+
+func make_card(card_name: String) -> Dictionary:
+	var glass := ColorRect.new()
+	glass.name = card_name + "Glass"
+	glass.material = glass_material()
+	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glass)
+	var panel := PanelContainer.new()
+	panel.name = card_name
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var margins := StyleBoxEmpty.new()
+	margins.content_margin_left = 18
+	margins.content_margin_right = 18
+	margins.content_margin_top = 14
+	margins.content_margin_bottom = 14
+	panel.add_theme_stylebox_override("panel", margins)
+	add_child(panel)
+	var content := VBoxContainer.new()
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 6)
+	panel.add_child(content)
+	var heading := Label.new()
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading.add_theme_font_size_override("font_size", 12)
+	heading.add_theme_color_override("font_color", Color("70efd0"))
+	content.add_child(heading)
+	var body := Label.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(body)
+	panel.minimum_size_changed.connect(func() -> void: layout_hud.call_deferred())
+	return {"panel": panel, "glass": glass, "heading": heading, "body": body}
+
+func show_tip(heading: String, message: String) -> void:
+	if tip.body.text == message:
+		return
+	tip.heading.text = heading
+	tip.body.text = message
 	layout_hud.call_deferred()
 
-func show_started() -> void:
-	action.text = "COMPLETE THE TASK"
-	action.disabled = true
-	action.release_focus()
-
-func show_success(message: String, last: bool) -> void:
-	feedback.text = message
-	action.text = "START RUN  >" if last else "CONTINUE  >"
-	action.disabled = false
+func show_notice(message: String, heading: String) -> void:
+	notice.heading.text = heading
+	notice.body.text = message
+	notice.panel.show()
+	notice.glass.show()
 	layout_hud.call_deferred()
 
-func show_failure() -> void:
-	feedback.text = "Body lost. R or RETRY LESSON restores this drill. In a run, Game Over retries the current level."
-	action.text = "RETRY LESSON"
-	action.disabled = false
-	layout_hud.call_deferred()
+func hide_notice() -> void:
+	notice.panel.hide()
+	notice.glass.hide()
 
 func layout_hud() -> void:
 	if not is_node_ready():
 		return
-	panel.custom_minimum_size.x = minf(660.0, size.x - 32.0) if size.x < 960 else minf(700.0, size.x - 340.0)
-	panel.reset_size()
-	panel.position = Vector2(16, size.y - panel.size.y - 16)
+	var card_width: float = minf(460.0, size.x - 40.0)
+	for card: Dictionary in [tip, notice]:
+		card.panel.custom_minimum_size.x = card_width
+		card.panel.reset_size()
+	tip.panel.position = Vector2(20, size.y - tip.panel.size.y - 24)
+	notice.panel.position = tip.panel.position - Vector2(0, notice.panel.size.y + 10)
+	for card: Dictionary in [tip, notice]:
+		card.glass.position = card.panel.position
+		card.glass.size = card.panel.size
+		card.glass.material.set_shader_parameter("surface_size", card.panel.size)
 	skip.size = skip.custom_minimum_size
 	skip.position = Vector2(size.x - skip.size.x - 24, 24)
 	var minimap: Control = arena.get_node("HUD/Minimap")
-	if size.x < 960:
+	if size.x < 880:
 		minimap.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 		minimap.position = Vector2(24, 96)
-		minimap.size = Vector2(172, 156)
+		minimap.size = Vector2(136, 100)
 	else:
 		minimap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		minimap.position = Vector2(size.x - 292, size.y - 304)
-		minimap.size = Vector2(268, 220)
+		minimap.position = Vector2(size.x - 220, size.y - 168)
+		minimap.size = Vector2(196, 144)
 
 func pointer_over_controls() -> bool:
-	var cursor: Vector2 = get_global_mouse_position()
-	return panel.get_global_rect().has_point(cursor) or skip.get_global_rect().has_point(cursor)
+	# Tips pass mouse input through to combat. Only Skip is an interactive control.
+	return skip.get_global_rect().has_point(get_global_mouse_position())

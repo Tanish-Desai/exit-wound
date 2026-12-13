@@ -5,81 +5,146 @@
 [ext_resource type="Script" path="res://scripts/level_exit.gd" id="exit"]
 
 [sub_resource type="RectangleShape2D" id="Horizontal"]
-size = Vector2(1584, 24)
+size = Vector2(2736, 24)
+
 [sub_resource type="RectangleShape2D" id="Vertical"]
-size = Vector2(24, 768)
+size = Vector2(24, 896)
+
 [sub_resource type="RectangleShape2D" id="Cover"]
-size = Vector2(24, 192)
+size = Vector2(24, 896)
+
 [sub_resource type="RectangleShape2D" id="Partition"]
-size = Vector2(24, 304)
+size = Vector2(24, 352)
+
+[sub_resource type="RectangleShape2D" id="Bench"]
+size = Vector2(128, 32)
 
 [node name="Layout" type="Node2D"]
-metadata/level_bounds = Rect2(0, 0, 1536, 768)
+metadata/level_bounds = Rect2(0, 0, 2688, 896)
 
 [node name="Walls" type="StaticBody2D" parent="."]
 collision_mask = 2
-metadata/level_title = "BORROWED TIME / TRAINING"
-metadata/landmarks = [{"label": "PRACTICE FLOOR", "rect": Rect2(64, 128, 560, 560), "style": "queue"}, {"label": "RED", "rect": Rect2(752, 160, 192, 448), "style": "lane"}, {"label": "BLUE", "rect": Rect2(1040, 160, 192, 448), "style": "lane"}, {"label": "DEPARTURES", "rect": Rect2(1328, 160, 176, 448), "style": "lane"}]
+metadata/level_title = "BORROWED TIME"
+metadata/landmarks = [{"label": "FIRST STEPS", "rect": Rect2(64, 272, 352, 352), "style": "queue"}, {"label": "BORROW A BODY", "rect": Rect2(448, 272, 352, 352), "style": "loading"}, {"label": "RED KEY", "rect": Rect2(832, 272, 224, 352), "style": "lane"}, {"label": "BLUE KEY", "rect": Rect2(1184, 272, 384, 352), "style": "office"}, {"label": "YELLOW KEY", "rect": Rect2(1728, 272, 352, 352), "style": "loading"}, {"label": "LAST CHANCE", "rect": Rect2(2208, 272, 320, 352), "style": "lane"}]
 
 [node name="North" type="CollisionShape2D" parent="Walls"]
-position = Vector2(768, -12)
+position = Vector2(1344, -12)
 shape = SubResource("Horizontal")
+
 [node name="South" type="CollisionShape2D" parent="Walls"]
-position = Vector2(768, 780)
+position = Vector2(1344, 908)
 shape = SubResource("Horizontal")
+
 [node name="West" type="CollisionShape2D" parent="Walls"]
-position = Vector2(-12, 384)
+position = Vector2(-12, 448)
 shape = SubResource("Vertical")
+
 [node name="East" type="CollisionShape2D" parent="Walls"]
-position = Vector2(1548, 384)
+position = Vector2(2700, 448)
 shape = SubResource("Vertical")
-[node name="OrdinaryCover" type="CollisionShape2D" parent="Walls"]
-position = Vector2(400, 384)
+
+[node name="SwapCounter" type="CollisionShape2D" parent="Walls"]
+position = Vector2(576, 448)
 shape = SubResource("Cover")
+
+[node name="BlueCover" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1328, 560)
+shape = SubResource("Bench")
 
 [node name="SealedWalls" type="StaticBody2D" parent="."]
 collision_mask = 2
+
 [node name="RedNorth" type="CollisionShape2D" parent="SealedWalls"]
-position = Vector2(720, 152)
+position = Vector2(1120, 176)
 shape = SubResource("Partition")
+
 [node name="RedSouth" type="CollisionShape2D" parent="SealedWalls"]
-position = Vector2(720, 616)
+position = Vector2(1120, 720)
 shape = SubResource("Partition")
+
 [node name="BlueNorth" type="CollisionShape2D" parent="SealedWalls"]
-position = Vector2(1008, 152)
+position = Vector2(1664, 176)
 shape = SubResource("Partition")
+
 [node name="BlueSouth" type="CollisionShape2D" parent="SealedWalls"]
-position = Vector2(1008, 616)
+position = Vector2(1664, 720)
 shape = SubResource("Partition")
+
 [node name="YellowNorth" type="CollisionShape2D" parent="SealedWalls"]
-position = Vector2(1296, 152)
+position = Vector2(2176, 176)
 shape = SubResource("Partition")
+
 [node name="YellowSouth" type="CollisionShape2D" parent="SealedWalls"]
-position = Vector2(1296, 616)
+position = Vector2(2176, 720)
 shape = SubResource("Partition")
 
 [node name="Gates" type="Node2D" parent="."]
+
 [node name="Alpha" type="StaticBody2D" parent="Gates"]
-position = Vector2(720, 384)
+position = Vector2(1120, 448)
 script = ExtResource("gate")
 key_id = 0
-gate_size = Vector2(24, 160)
+gate_size = Vector2(24, 192)
+
 [node name="Beta" type="StaticBody2D" parent="Gates"]
-position = Vector2(1008, 384)
+position = Vector2(1664, 448)
 script = ExtResource("gate")
 key_id = 1
-gate_size = Vector2(24, 160)
+gate_size = Vector2(24, 192)
+
 [node name="Gamma" type="StaticBody2D" parent="Gates"]
-position = Vector2(1296, 384)
+position = Vector2(2176, 448)
 script = ExtResource("gate")
 key_id = 2
-gate_size = Vector2(24, 160)
+gate_size = Vector2(24, 192)
 
 [node name="Exit" type="Node2D" parent="."]
-position = Vector2(1456, 384)
+position = Vector2(2592, 448)
 script = ExtResource("exit")
 
 [node name="Bodies" type="Node2D" parent="."]
+
 [node name="PlayerBody" parent="Bodies" instance=ExtResource("body")]
-position = Vector2(240, 320)
+position = Vector2(128, 448)
 player_controlled = true
+
+[node name="SparringGuard" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(352, 448)
+enemy_damage = 8.0
+sense_distance = 120.0
+melee_enemy_speed = 65.0
+
+[node name="FirstGunner" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(656, 416)
+has_gun = true
+sense_distance = 140.0
+gun_enemy_cooldown = 2.0
+
+[node name="WheelHost" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(656, 520)
+sense_distance = 100.0
+enemy_damage = 8.0
+
+[node name="RedCarrier" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(944, 448)
+key_mask = 1
+sense_distance = 120.0
+enemy_damage = 8.0
+
+[node name="BlueCarrier" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1456, 448)
+key_mask = 2
+has_gun = true
+sense_distance = 160.0
+gun_enemy_cooldown = 2.0
+
+[node name="YellowCarrier" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1936, 448)
+key_mask = 4
+sense_distance = 140.0
+enemy_damage = 8.0
+
+[node name="HeartHost" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(2448, 448)
+has_gun = true
+sense_distance = 0.0
