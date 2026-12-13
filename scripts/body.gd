@@ -426,6 +426,16 @@ func die() -> void:
 func _draw() -> void:
 	draw_visuals(self)
 
+# Control changes immediately; possession cues wait for the parasite's arrival.
+func has_player_visuals() -> bool:
+	if not player_controlled:
+		return false
+	if is_instance_valid(arena):
+		var effect: SwapParasite = arena.swap_parasite
+		if is_instance_valid(effect) and effect.active and effect.destination == self:
+			return false
+	return true
+
 # The focus overlay redraws only these visuals, never a second physics body.
 func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 	if is_instance_valid(arena) and self == arena.player and health <= 0.0:
@@ -445,8 +455,9 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 	if outline_only:
 		draw_outline_visuals(canvas)
 		return
-	var tint := Color("70efd0") if player_controlled else Color("d7dee5")
-	if not player_controlled and health < max_health:
+	var player_visuals: bool = has_player_visuals()
+	var tint := Color("70efd0") if player_visuals else Color("d7dee5")
+	if not player_visuals and health < max_health:
 		tint = Color("efac70")
 	tint = damage_tint(tint)
 	canvas.draw_circle(Vector2.ZERO, 15.0, tint)
@@ -456,11 +467,11 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 		canvas.draw_line(facing * 15.0, facing * 31.0, Color("14232b"), 3.0)
 	if shot_flash > 0.0:
 		canvas.draw_circle(facing * 34.0, 5.0, Color("efac70"))
-	if has_gun and player_controlled:
+	if has_gun and player_visuals:
 		var guide: Vector2 = to_local(aim_end)
 		for distance: int in range(38, int(guide.length()), 12):
 			canvas.draw_circle(guide.normalized() * distance, 1.5, Color(0.44, 0.94, 0.82, 0.7))
-	if player_controlled:
+	if player_visuals:
 		draw_swap_ring(canvas)
 	if windup_left > 0.0:
 		canvas.draw_arc(Vector2.ZERO, 27.0, facing.angle() - 0.9, facing.angle() + 0.9, 16, Color("efac70"), 4.0)
@@ -511,7 +522,7 @@ func draw_outline_visuals(canvas: CanvasItem) -> void:
 	draw_outlined_segment(canvas, facing * 9.0, facing * 23.0, 5.0)
 	if has_gun:
 		draw_outlined_segment(canvas, facing * 12.0, facing * 34.0, 7.0)
-	if player_controlled:
+	if has_player_visuals():
 		canvas.draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 48, Color.WHITE, 1.0, true)
 	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color.BLACK)
 	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color.WHITE, false, 1.0)

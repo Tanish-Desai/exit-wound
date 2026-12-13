@@ -9,6 +9,7 @@
 [ext_resource type="Script" uid="uid://btgjwpaei67d0" path="res://scripts/minimap.gd" id="minimap"]
 [ext_resource type="Script" uid="uid://byg0pi7vobayh" path="res://scripts/objective_hud.gd" id="objective"]
 [ext_resource type="Script" uid="uid://dxmyqjm40ltfm" path="res://scripts/level_outcome.gd" id="outcome"]
+[ext_resource type="PackedScene" path="res://scenes/swap_parasite.tscn" id="parasite"]
 
 [node name="Arena" type="Node2D" unique_id=209255859]
 script = ExtResource("1")
@@ -24,6 +25,8 @@ layer = 2
 
 [node name="Overlay" type="Node2D" parent="SwapFocus" unique_id=887967248]
 script = ExtResource("focus")
+
+[node name="Parasite" parent="SwapFocus" instance=ExtResource("parasite")]
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=479978701]
 layer = 4

@@ -55,9 +55,7 @@ var gates: Array[KeyGate] = []
 var opened_keys: int = 0
 var level_exit: LevelExit
 var grid := AStarGrid2D.new()
-var swap_flash: float = 0.0
-var swap_from: Vector2
-var swap_end: Vector2
+@onready var swap_parasite: SwapParasite = $SwapFocus/Parasite
 @export var hp_drain_per_second: float = 2.0
 
 @export_group("Boss Ejection")
@@ -94,6 +92,7 @@ func _ready() -> void:
 	load_level(0)
 
 func load_level(index: int) -> void:
+	swap_parasite.cancel()
 	advance_timer.stop()
 	var survivor: ArenaBody = player
 	if is_instance_valid(survivor):
@@ -136,7 +135,6 @@ func load_level(index: int) -> void:
 	swap_ring_ready_mix = 1.0
 	swap_ring_pulse_left = 0.0
 	swap_ring_was_ready = true
-	swap_flash = 0.0
 	selected = null
 	wheel_selection = false
 	emergency = false
@@ -362,7 +360,6 @@ func _process(delta: float) -> void:
 	if not finished:
 		swap_recovery_left = maxf(0.0, swap_recovery_left - delta)
 		swap_left = maxf(0.0, swap_left - delta)
-		swap_flash = maxf(0.0, swap_flash - delta)
 		select_target()
 	update_swap_ring(delta)
 	update_targeting_speed()
@@ -451,9 +448,8 @@ func swap_to(target: ArenaBody) -> bool:
 	# A zero-health vacated body expires immediately; positive-health wounds persist.
 	if old_body.health <= 0.0:
 		old_body.die()
-	swap_from = old_body.global_position
-	swap_end = target.global_position
-	swap_flash = 0.18
+	swap_parasite.start(old_body.global_position, target)
+	$PlayerCamera.follow_parasite(swap_parasite)
 	swap_left = 0.0
 	emergency = false
 	selected = null
@@ -600,6 +596,7 @@ func _on_body_died(body: ArenaBody) -> void:
 	if finished:
 		return
 	if body == player:
+		swap_parasite.cancel()
 		finished = true
 		death_elapsed = 0.0
 		swap_left = 0.0
@@ -620,6 +617,7 @@ func _on_body_died(body: ArenaBody) -> void:
 func clear_level() -> void:
 	if finished:
 		return
+	swap_parasite.cancel()
 	finished = true
 	level_cleared = true
 	advancing = level_index < level_scenes.size() - 1
@@ -670,5 +668,3 @@ func _draw() -> void:
 	if is_instance_valid(selected):
 		draw_line(player.position, selected.position, Color(0.44, 0.94, 0.82, 0.45), 2.0)
 		draw_arc(selected.position, 35.0, 0.0, TAU, 32, Color.WHITE, 3.0)
-	if swap_flash > 0.0:
-		draw_line(swap_from, swap_end, Color("70efd0"), 5.0 * swap_flash / 0.18)
