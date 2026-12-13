@@ -78,14 +78,14 @@ func map_point(point: Vector2) -> Vector2:
 func _draw() -> void:
 	if not is_instance_valid(arena.player):
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.06, 0.08, 0.96))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.06, 0.08, 0.45))
 	draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2), Color("334650"), false)
 	var font: Font = ThemeDB.fallback_font
 	draw_string(font, Vector2(14, 21), "EXPLORED / LEVEL %d" % (arena.level_index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b5c5cd"))
-	draw_rect(Rect2(map_origin(), arena.level_bounds.size * map_scale()), Color("0a1119"))
+	draw_rect(Rect2(map_origin(), arena.level_bounds.size * map_scale()), Color("0a1119", 0.2))
 	for patch: Dictionary in terrain:
 		var rect: Rect2 = patch.rect
-		draw_rect(Rect2(map_point(rect.position), rect.size * map_scale()), patch.color)
+		draw_rect(Rect2(map_point(rect.position), rect.size * map_scale()), Color(patch.color, 0.72))
 	for gate: KeyGate in arena.gates:
 		var discovered: bool = explored.has(cell_at(gate.global_position))
 		if not gate.opened and not discovered:
@@ -99,13 +99,6 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array([point + Vector2(-2, 0), point + Vector2(0, 2), point + Vector2(3, -2)]), tint, 1.5, true)
 		else:
 			draw_rect(Rect2(point - Vector2(3, 3), Vector2(6, 6)), tint)
-	# The exit is a destination beacon even before its district is explored.
-	if is_instance_valid(arena.level_exit):
-		var point: Vector2 = map_point(arena.level_exit.global_position)
-		var tint := Color("70efd0") if arena.level_exit.active else Color("a1adb5")
-		draw_rect(Rect2(point - Vector2(4, 4), Vector2(8, 8)), tint, false, 1.5)
-		var label_position := Vector2(clampf(point.x + 7.0, 14.0, size.x - 38.0), clampf(point.y + 4.0, 42.0, size.y - 36.0))
-		draw_string(font, label_position, "EXIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tint)
 	var player_point: Vector2 = map_point(arena.player.global_position)
 	draw_circle(player_point, 4.0, Color("70efd0"))
 	draw_line(player_point, player_point + arena.player.facing * 8.0, Color.WHITE, 1.5, true)
