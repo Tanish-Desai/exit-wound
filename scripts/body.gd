@@ -49,6 +49,8 @@ var enemy_speed: float:
 @export_group("Boss")
 @export var is_boss: bool = false
 @export var boss_possession_duration: float = 3.0
+@export var boss_turn_speed: float = 2.0 # Radians per simulation second.
+@export_range(0.0, 90.0, 1.0) var boss_melee_angle: float = 30.0
 
 @export_group("Boss Dash")
 @export var dash_trigger_distance: float = 250.0
@@ -152,7 +154,14 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func update_enemy(delta: float) -> void:
+	if is_boss and is_instance_valid(arena.player) and arena.player.alive:
+		var desired: Vector2 = global_position.direction_to(arena.player.global_position)
+		facing = Vector2.from_angle(rotate_toward(facing.angle(), desired.angle(), boss_turn_speed * delta))
 	if update_boss_dash(delta):
+		if boss_dash_state == BossDashState.RECOVERY:
+			# Recovery stops locomotion, but leaves the boss able to defend itself.
+			choose_enemy_velocity(delta)
+			velocity = Vector2.ZERO
 		return
 	var previous_velocity: Vector2 = velocity
 	choose_enemy_velocity(delta)
@@ -199,7 +208,7 @@ func choose_enemy_velocity(delta: float) -> void:
 	var target: ArenaBody = arena.player
 	if not is_instance_valid(target) or not target.alive:
 		return
-	if not aggro:
+	if not aggro and not is_boss:
 		aggro = global_position.distance_to(target.global_position) <= sense_distance and arena.has_clear_strike(self, target)
 		if not aggro:
 			windup_left = 0.0
@@ -213,17 +222,24 @@ func choose_enemy_velocity(delta: float) -> void:
 			windup_left = 0.0
 	if arena.enemy_attacks_disabled:
 		windup_left = 0.0
+	if is_boss and not can_boss_melee(target):
+		windup_left = 0.0
 	if windup_left > 0.0:
 		windup_left -= delta
 		if windup_left <= 0.0:
 			attack()
 		return
-	if not has_gun:
+	if not has_gun and not is_boss:
 		facing = desired
 	var in_attack_range: bool = gun_ready if has_gun else global_position.distance_to(target.global_position) < punch_range - 8.0 and arena.has_clear_strike(self, target)
+	if is_boss:
+		in_attack_range = can_boss_melee(target)
 	if not arena.enemy_attacks_disabled and in_attack_range:
 		if cooldown <= 0.0:
 			windup_left = gun_windup if has_gun else enemy_windup
+		return
+	if is_boss and global_position.distance_to(target.global_position) <= punch_range * global_scale.x:
+		# Turn in place until the player enters the melee cone.
 		return
 	if arena.enemy_motion_frozen:
 		return
@@ -260,22 +276,29 @@ func apply_enemy_spacing(delta: float) -> void:
 			velocity -= toward * minf((gap - distance) * 6.0, enemy_speed)
 	velocity = velocity.limit_length(enemy_speed)
 
+func can_boss_melee(target: ArenaBody) -> bool:
+	var offset: Vector2 = target.global_position - global_position
+	return offset.length() <= punch_range * global_scale.x and absf(facing.angle_to(offset)) <= deg_to_rad(boss_melee_angle) and arena.has_clear_strike(self, target)
+
 func update_boss_dash(delta: float) -> bool:
 	if not is_boss or player_controlled:
 		return false
 	var target: ArenaBody = arena.player
 	if not is_instance_valid(target) or not target.alive:
 		return false
+	if arena.enemy_attacks_disabled or arena.enemy_motion_frozen:
+		if boss_dash_state != BossDashState.NONE:
+			reset_boss_dash()
+		return false
 	boss_dash_cooldown_left = maxf(0.0, boss_dash_cooldown_left - delta)
 	match boss_dash_state:
 		BossDashState.NONE:
-			velocity = Vector2.ZERO
 			boss_dash_has_hit = false
-			if boss_dash_cooldown_left <= 0.0:
+			if boss_dash_cooldown_left <= 0.0 and windup_left <= 0.0:
 				var distance := global_position.distance_to(target.global_position)
-				if distance <= dash_trigger_distance and arena.has_clear_strike(self, target):
+				if distance > punch_range * global_scale.x and distance <= dash_trigger_distance and arena.has_clear_strike(self, target):
 					boss_dash_direction = global_position.direction_to(target.global_position)
-					facing = boss_dash_direction
+					velocity = Vector2.ZERO
 					boss_dash_state = BossDashState.TELEGRAPH
 					boss_dash_timer = dash_telegraph_time
 					queue_redraw()
@@ -290,12 +313,19 @@ func update_boss_dash(delta: float) -> bool:
 				boss_dash_has_hit = false
 			return true
 		BossDashState.DASHING:
-			velocity = boss_dash_direction * dash_speed
-			boss_dash_timer -= delta
-			if boss_dash_timer <= 0.0:
+			if is_zero_approx(boss_dash_timer):
 				boss_dash_state = BossDashState.RECOVERY
 				boss_dash_timer = dash_recovery_time
 				velocity = Vector2.ZERO
+			else:
+				# Quadratic ease-out displacement: a quick burst that decelerates
+				# to rest, preserving dash_speed * dash_duration total travel.
+				var duration: float = maxf(dash_duration, 0.001)
+				var step: float = minf(delta, boss_dash_timer)
+				var remaining: float = boss_dash_timer / duration
+				boss_dash_timer = maxf(0.0, boss_dash_timer - step)
+				var next_remaining: float = boss_dash_timer / duration
+				velocity = boss_dash_direction * dash_speed * (remaining + next_remaining) * step / maxf(delta, 0.001)
 			return true
 		BossDashState.RECOVERY:
 			velocity = Vector2.ZERO
@@ -378,6 +408,8 @@ func punch() -> void:
 		if target == self or not target.alive or target.player_controlled == player_controlled:
 			continue
 		var offset: Vector2 = target.global_position - global_position
+		if is_boss and not player_controlled and not can_boss_melee(target):
+			continue
 		if offset.length() <= effective_punch_range and facing.dot(offset.normalized()) > 0.35 and arena.has_clear_strike(self, target):
 			target.take_damage(damage, self)
 			break

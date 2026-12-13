@@ -146,6 +146,16 @@ disables enemy firing. Gunfire follows swap slow motion like melee combat.
 
 ## Checks
 
+The level 4 boss turns toward the player at 2 radians per simulation second.
+At close range it telegraphs a melee strike, requiring the player to remain
+within 30 degrees of its facing and within reach when the strike lands.
+It can defend itself during dash recovery. Dashes use quadratic ease-out
+motion while preserving their travel distance and locked telegraph direction.
+Killing the boss immediately unlocks the exit and stops reinforcements;
+reach the exit to win, even if summoned enemies remain alive.
+Tune `boss_turn_speed` and `boss_melee_angle` on the boss body.
+Run the focused check with `godot --headless --path . --script res://tests/boss_test.gd`.
+
 Import before running the regression script on a fresh checkout:
 
 ```sh

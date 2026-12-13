@@ -140,6 +140,8 @@ func load_level(index: int) -> void:
 	emergency = false
 	boss_possession_left = 0.0
 	ejected_boss = null
+	stop_boss_encounter()
+	boss = null
 	bodies.clear()
 	normal_wall_rects.clear()
 	sealed_wall_rects.clear()
@@ -173,6 +175,7 @@ func load_level(index: int) -> void:
 			gates.append(gate)
 			gate.unlocked.connect(_on_gate_unlocked)
 	level_exit = get_node_or_null("Exit") as LevelExit
+	update_exit_lock()
 	rebuild_navigation()
 	update_targeting_speed()
 	$PlayerCamera.snap_to_player()
@@ -242,11 +245,15 @@ func spawn_enemy() -> void:
 func _on_gate_unlocked(gate: KeyGate) -> void:
 	opened_keys |= 1 << gate.key_id
 	rebuild_navigation()
-	if is_instance_valid(level_exit):
-		level_exit.set_active(opened_keys == LevelKey.ALL)
+	update_exit_lock()
 	select_target()
 	update_targeting_speed()
 	queue_redraw()
+
+func update_exit_lock() -> void:
+	if is_instance_valid(level_exit):
+		var unlocked: bool = not boss.alive if is_instance_valid(boss) else opened_keys == LevelKey.ALL
+		level_exit.set_active(unlocked)
 
 func _physics_process(_delta: float) -> void:
 	update_objectives()
@@ -272,7 +279,7 @@ func update_objectives() -> void:
 	for gate: KeyGate in gates:
 		if gate.can_reach(player) and has_clear_swap_path(player.global_position, gate.global_position, gate):
 			gate.try_unlock(player)
-	if opened_keys == LevelKey.ALL and is_instance_valid(level_exit) and level_exit.contains_body(player):
+	if is_instance_valid(level_exit) and level_exit.active and level_exit.contains_body(player):
 		clear_level()
 
 func has_clear_swap_path(start: Vector2, end: Vector2, ignored_gate: KeyGate = null) -> bool:
@@ -613,6 +620,7 @@ func _on_body_died(body: ArenaBody) -> void:
 	
 	if body == boss:
 		stop_boss_encounter()
+		update_exit_lock()
 
 func clear_level() -> void:
 	if finished:
