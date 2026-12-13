@@ -60,6 +60,14 @@ var swap_from: Vector2
 var swap_end: Vector2
 @export var hp_drain_per_second: float = 2.0
 
+@export_group("Boss Ejection")
+@export var heart_body_scene: PackedScene
+@export var boss_ejection_force: float = 500.0
+@export var boss_ejection_duration: float = 0.35
+
+var boss_possession_left: float = 0.0
+var ejected_boss: ArenaBody = null
+
 func _ready() -> void:
 	setup_input()
 	Music.start_gameplay()
@@ -117,6 +125,8 @@ func load_level(index: int) -> void:
 	selected = null
 	wheel_selection = false
 	emergency = false
+	boss_possession_left = 0.0
+	ejected_boss = null
 	bodies.clear()
 	normal_wall_rects.clear()
 	sealed_wall_rects.clear()
@@ -195,6 +205,11 @@ func _physics_process(_delta: float) -> void:
 	if not finished and is_instance_valid(player) and player.alive and player.health > 0.0:
 		player.health = maxf(0.0, player.health - hp_drain_per_second * _delta)
 		player.queue_redraw()
+		
+		if not finished and is_instance_valid(player) and player.is_boss:
+			boss_possession_left = maxf(0.0, boss_possession_left - _delta)
+			if boss_possession_left <= 0.0:
+				eject_from_boss()
 
 		if player.health <= 0.0:
 			player.fatal_left = normal_window
@@ -360,6 +375,8 @@ func can_swap(target: ArenaBody) -> bool:
 		return false
 	if target == player or not target.alive or target.health <= 0.0:
 		return false
+	if target == ejected_boss:
+		return false
 	if target.key_mask != 0 and target.health > target.max_health * carrier_possession_health:
 		return false
 	var reach: float = emergency_range if emergency else normal_range
@@ -369,11 +386,16 @@ func swap_to(target: ArenaBody) -> bool:
 	if not can_swap(target):
 		return false
 	var old_body: ArenaBody = player
-	if target.health >= target.max_health:
+	if target.health >= target.max_health and not target.is_boss:
 		target.health = target.max_health * 0.5
+	if target.is_boss:
+		target.health = clamp(target.health - target.max_health * 0.1, target.max_health * 0.1, target.max_health)
 	old_body.set_controlled(false)
 	target.set_controlled(true)
 	player = target
+	boss_possession_left = target.boss_possession_duration if target.is_boss else 0.0
+	if is_instance_valid(ejected_boss) and target != ejected_boss:
+		ejected_boss = null
 	swap_recovery_left = swap_recovery_seconds
 	# A zero-health vacated body expires immediately; positive-health wounds persist.
 	if old_body.health <= 0.0:
@@ -421,6 +443,60 @@ func select_target() -> void:
 		if distance < nearest:
 			nearest = distance
 			selected = body
+
+func eject_from_boss() -> void:
+	if not is_instance_valid(player) or not player.is_boss:
+		return
+
+	var boss: ArenaBody = player
+	var eject_direction: Vector2 = boss.facing.normalized()
+	ejected_boss = boss
+
+	if eject_direction.is_zero_approx():
+		eject_direction = Vector2.RIGHT
+
+	# Spawn a separate heart body.
+	var heart := heart_body_scene.instantiate() as ArenaBody
+	if heart == null:
+		push_error("Heart body scene must contain an ArenaBody.")
+		return
+	
+	# Return the boss to enemy control.
+	boss.set_controlled(false)
+
+	$Bodies.add_child(heart)
+	heart.damaged.connect(_on_body_damaged)
+	heart.died.connect(_on_body_died)
+
+	heart.arena = self
+	heart.global_position = boss.global_position + eject_direction * 20.0
+	heart.health = 0.0
+	heart.alive = true
+	heart.fatal_left = emergency_window
+	heart.set_controlled(true)
+
+	# Transfer player control to the heart.
+	player = heart
+	bodies.append(heart)
+
+	# Launch the heart away from the boss.
+	heart.start_ejection(
+		eject_direction,
+		boss_ejection_force,
+		boss_ejection_duration
+	)
+
+	# Activate the emergency swap window.
+	boss_possession_left = 0.0
+	emergency = true
+	swap_left = emergency_window
+	swap_recovery_left = 0.0
+
+	selected = null
+	wheel_selection = false
+
+	update_targeting_speed()
+	queue_redraw()
 
 func update_targeting_speed() -> void:
 	var should_slow: bool = not finished and not eligible_targets().is_empty()

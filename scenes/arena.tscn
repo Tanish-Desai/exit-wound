@@ -1,19 +1,19 @@
 [gd_scene format=3 uid="uid://4ntexrew0nq6"]
 
 [ext_resource type="Script" uid="uid://7c8l5cutxs7x" path="res://scripts/arena.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bhgk2guwb7ary" path="res://scenes/body.tscn" id="2_naajo"]
 [ext_resource type="Script" uid="uid://b30w0x8qvubev" path="res://scripts/player_camera.gd" id="camera"]
 [ext_resource type="Script" uid="uid://cpgvni7stmg44" path="res://scripts/swap_focus.gd" id="focus"]
-
-[ext_resource type="Script" path="res://scripts/swap_indicator.gd" id="indicator"]
-
-[ext_resource type="Script" path="res://scripts/level_outcome.gd" id="outcome"]
-[ext_resource type="Script" path="res://scripts/barrier_fog.gd" id="fog"]
-[ext_resource type="Script" path="res://scripts/objective_hud.gd" id="objective"]
-[ext_resource type="Script" path="res://scripts/minimap.gd" id="minimap"]
+[ext_resource type="Script" uid="uid://btged3tlxdfvv" path="res://scripts/barrier_fog.gd" id="fog"]
+[ext_resource type="Script" uid="uid://cg04bba34s52k" path="res://scripts/swap_indicator.gd" id="indicator"]
+[ext_resource type="Script" uid="uid://btgjwpaei67d0" path="res://scripts/minimap.gd" id="minimap"]
+[ext_resource type="Script" uid="uid://byg0pi7vobayh" path="res://scripts/objective_hud.gd" id="objective"]
+[ext_resource type="Script" uid="uid://dxmyqjm40ltfm" path="res://scripts/level_outcome.gd" id="outcome"]
 
 [node name="Arena" type="Node2D" unique_id=209255859]
 script = ExtResource("1")
 slow_transition_seconds = 0.7000000000000001
+heart_body_scene = ExtResource("2_naajo")
 
 [node name="PlayerCamera" type="Camera2D" parent="." unique_id=980772006]
 script = ExtResource("camera")
@@ -27,19 +27,8 @@ script = ExtResource("focus")
 [node name="HUD" type="CanvasLayer" parent="." unique_id=479978701]
 layer = 4
 
-[node name="BarrierFog" type="CanvasLayer" parent="."]
-layer = 3
-
-[node name="Clouds" type="ColorRect" parent="BarrierFog"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("fog")
-
-[node name="Objectives" type="Control" parent="HUD"]
+[node name="Objectives" type="Control" parent="HUD" unique_id=1231352229]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -48,7 +37,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("objective")
 
-[node name="SwapIndicator" type="Control" parent="HUD"]
+[node name="SwapIndicator" type="Control" parent="HUD" unique_id=895898542]
 layout_mode = 3
 anchors_preset = 1
 anchor_left = 1.0
@@ -60,7 +49,8 @@ offset_bottom = 124.0
 grow_horizontal = 0
 script = ExtResource("indicator")
 
-[node name="Minimap" type="Control" parent="HUD"]
+[node name="Minimap" type="Control" parent="HUD" unique_id=1375857378]
+layout_mode = 3
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
@@ -84,3 +74,15 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("outcome")
+
+[node name="BarrierFog" type="CanvasLayer" parent="." unique_id=1172233428]
+layer = 3
+
+[node name="Clouds" type="ColorRect" parent="BarrierFog" unique_id=792097822]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("fog")

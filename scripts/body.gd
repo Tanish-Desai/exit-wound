@@ -45,6 +45,9 @@ var enemy_speed: float:
 @export var bullet_speed: float = 650.0
 @export_range(0.0, 1000.0, 10.0) var sense_distance: float = 180.0
 @export_range(0.0, 1000.0, 10.0) var gun_engage_distance: float = 200.0
+@export_group("Boss")
+@export var is_boss: bool = false
+@export var boss_possession_duration: float = 3.0
 
 var aggro: bool = false
 
@@ -62,6 +65,10 @@ var aim_end: Vector2
 var path_left: float = 0.0
 var route: PackedVector2Array = PackedVector2Array()
 var arena: Node2D
+
+var ejection_velocity: Vector2 = Vector2.ZERO
+var ejection_left: float = 0.0
+var ejection_duration: float = 0.0
 
 func _ready() -> void:
 	health = max_health
@@ -87,6 +94,13 @@ func _physics_process(delta: float) -> void:
 			die()
 			return
 	if player_controlled:
+		if ejection_left > 0.0:
+			ejection_left = maxf(0.0, ejection_left - delta)
+			var strength: float = ejection_left / maxf(ejection_duration, 0.001)
+			velocity = ejection_velocity * strength
+			move_and_slide()
+			queue_redraw()
+			return
 		facing = global_position.direction_to(get_global_mouse_position())
 		update_player_movement(Input.get_vector("move_left", "move_right", "move_up", "move_down"), delta)
 		if health > 0.0 and Input.is_action_pressed("punch") and cooldown <= 0.0:
@@ -204,6 +218,12 @@ func apply_enemy_spacing(delta: float) -> void:
 			velocity -= toward * minf((gap - distance) * 6.0, enemy_speed)
 	velocity = velocity.limit_length(enemy_speed)
 
+func start_ejection(direction: Vector2, force: float, duration: float) -> void:
+	ejection_velocity = direction.normalized() * force
+	ejection_duration = duration
+	ejection_left = duration
+	facing = direction.normalized()
+
 func attack() -> void:
 	if has_gun:
 		shoot()
@@ -255,12 +275,13 @@ func punch() -> void:
 		return
 	cooldown = 0.42 if player_controlled else 0.95
 	punch_flash = 0.12
+	var effective_punch_range: float = punch_range * global_scale.x
 	var damage: float = player_damage if player_controlled else enemy_damage
 	for target: ArenaBody in arena.bodies:
 		if target == self or not target.alive or target.player_controlled == player_controlled:
 			continue
 		var offset: Vector2 = target.global_position - global_position
-		if offset.length() <= punch_range and facing.dot(offset.normalized()) > 0.35 and arena.has_clear_strike(self, target):
+		if offset.length() <= effective_punch_range and facing.dot(offset.normalized()) > 0.35 and arena.has_clear_strike(self, target):
 			target.take_damage(damage, self)
 			break
 
