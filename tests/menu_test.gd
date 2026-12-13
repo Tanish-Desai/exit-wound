@@ -198,7 +198,8 @@ func run() -> void:
 	check(not arena.level_cleared and arena.get_node("HUD/Outcome").text.is_empty(), "Loading the next level must restore the normal arena colors")
 	# Final-level completion uses the same treatment and retains the victory ending.
 	arena.load_level(arena.level_scenes.size() - 1)
-	reach_exit(arena)
+	# Exercise the ending presentation independently of each level's objectives.
+	arena.clear_level()
 	check(arena.level_cleared and not arena.advancing and arena.get_node("HUD/Outcome").text == "CLEARED", "Final victory must hold the clear screen instead of loading another level")
 	outcome.transition_tween.custom_step(arena.clear_fade_seconds + 0.01)
 	await capture("victory")
