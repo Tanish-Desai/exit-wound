@@ -58,19 +58,26 @@ func _draw() -> void:
 	var tint: Color = LevelKey.COLORS[key_id]
 	var rect := Rect2(-gate_size * 0.5, gate_size)
 	if opened:
-		draw_rect(rect, Color(tint, 0.07))
+		draw_rect(rect, Color("101a17", 0.45))
 		var end: Vector2 = Vector2(0, gate_size.y * 0.5) if gate_size.y > gate_size.x else Vector2(gate_size.x * 0.5, 0)
+		# Retracted shutter housings stay outside the walkable opening.
+		for point: Vector2 in [end, -end]:
+			draw_rect(Rect2(point - Vector2(12, 6), Vector2(24, 12)) if gate_size.y > gate_size.x else Rect2(point - Vector2(6, 12), Vector2(12, 24)), Color("536052"))
 		draw_circle(end, 5.0, tint)
 		draw_circle(-end, 5.0, tint)
 	else:
-		draw_rect(rect, Color("15222d"))
-		draw_rect(rect, tint, false, 3.0)
+		draw_rect(Rect2(rect.position + Vector2(4, 5), rect.size), Color("101814", 0.55))
+		draw_rect(rect, Color("27352e"))
+		draw_rect(rect.grow(-2), Color("536052"))
+		draw_rect(rect, tint.darkened(0.2), false, 2.0)
 		if gate_size.y > gate_size.x:
-			for y: int in range(int(-gate_size.y * 0.5 + 12), int(gate_size.y * 0.5), 16):
-				draw_line(Vector2(-10, y), Vector2(10, y), Color(tint, 0.45), 3.0)
+			for y: int in range(int(-gate_size.y * 0.5 + 8), int(gate_size.y * 0.5 - 4), 8):
+				draw_line(Vector2(-10, y), Vector2(10, y), Color("202e27"), 2.0)
+			draw_line(Vector2(-9, -gate_size.y * 0.5 + 4), Vector2(-9, gate_size.y * 0.5 - 4), tint, 3)
 		else:
-			for x: int in range(int(-gate_size.x * 0.5 + 12), int(gate_size.x * 0.5), 16):
-				draw_line(Vector2(x, -10), Vector2(x, 10), Color(tint, 0.45), 3.0)
+			for x: int in range(int(-gate_size.x * 0.5 + 8), int(gate_size.x * 0.5 - 4), 8):
+				draw_line(Vector2(x, -10), Vector2(x, 10), Color("202e27"), 2.0)
+			draw_line(Vector2(-gate_size.x * 0.5 + 4, -9), Vector2(gate_size.x * 0.5 - 4, -9), tint, 3)
 	var font: Font = ThemeDB.fallback_font
 	var label: String = LevelKey.NAMES[key_id] + (" / OPEN" if opened else "")
 	var width: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x

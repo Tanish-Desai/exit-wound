@@ -119,6 +119,25 @@ func run() -> void:
 
 	arena.spawn_enemy()
 	check(arena.hostile_count() > 1, "Exit check includes surviving summoned enemies")
+	var first_reinforcement: ArenaBody = arena.bodies.back()
+	first_reinforcement.set_physics_process(false)
+	arena.spawn_enemy()
+	var shooter: ArenaBody = arena.bodies.back()
+	shooter.set_physics_process(false)
+	check(shooter != first_reinforcement and not first_reinforcement.has_gun and shooter.has_gun, "Boss reinforcements alternate melee and shooters")
+	player.health = player.max_health
+	player.position = Vector2(460, 768)
+	shooter.position = Vector2(300, 768)
+	shooter.facing = Vector2.RIGHT
+	shooter.aggro = true
+	arena.get_node("PlayerCamera").snap_to_player()
+	await physics_frame
+	shooter.shoot()
+	for bullet: Node in get_nodes_in_group("bullets"):
+		bullet.set_physics_process(false)
+		bullet._physics_process(0.5)
+	await process_frame
+	check(player.health == player.max_health - shooter.gun_damage, "A spawned shooter fires damaging bullets")
 	boss.take_damage(boss.max_health, player)
 	check(arena.level_exit.active and not arena.boss_active and arena.spawn_timer.is_stopped(), "Boss death unlocks exit and stops reinforcements immediately")
 	check(not arena.finished, "Killing the boss still requires reaching the exit")
@@ -128,6 +147,8 @@ func run() -> void:
 	check(arena.level_cleared and not arena.advancing and arena.hostile_count() > 0, "Boss exit completes the run with summons alive")
 	arena.load_level(3)
 	check(not arena.level_exit.active and arena.boss_active, "Reloading the boss encounter resets its exit lock")
+	arena.spawn_enemy()
+	check(not arena.bodies.back().has_gun, "Reloading restarts the reinforcement sequence with melee")
 	arena.load_level(0)
 	check(arena.boss == null and not arena.boss_active and not arena.level_exit.active, "Ordinary levels reset boss state and keep their gate objective")
 	arena.queue_free()

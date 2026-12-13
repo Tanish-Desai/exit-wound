@@ -1,322 +1,248 @@
-[gd_scene format=3 uid="uid://cmxua6gknafk"]
+[gd_scene format=3]
 
-[ext_resource type="PackedScene" uid="uid://bhgk2guwb7ary" path="res://scenes/body.tscn" id="body"]
-[ext_resource type="Script" uid="uid://djumcric8gjau" path="res://scripts/level_exit.gd" id="exit"]
-[ext_resource type="Script" uid="uid://bfsv40e7y2qpi" path="res://scripts/key_gate.gd" id="gate"]
+[ext_resource type="PackedScene" path="res://scenes/body.tscn" id="body"]
+[ext_resource type="Script" path="res://scripts/key_gate.gd" id="gate"]
+[ext_resource type="Script" path="res://scripts/level_exit.gd" id="exit"]
 
 [sub_resource type="RectangleShape2D" id="North"]
-size = Vector2(2448, 24)
+size = Vector2(1968, 24)
 
 [sub_resource type="RectangleShape2D" id="South"]
-size = Vector2(2448, 24)
+size = Vector2(1968, 24)
 
 [sub_resource type="RectangleShape2D" id="West"]
-size = Vector2(24, 1440)
+size = Vector2(24, 1280)
 
 [sub_resource type="RectangleShape2D" id="East"]
-size = Vector2(24, 1440)
+size = Vector2(24, 1280)
 
-[sub_resource type="RectangleShape2D" id="Court0Cover0"]
-size = Vector2(420, 24)
+[sub_resource type="RectangleShape2D" id="QueueCounter"]
+size = Vector2(32, 400)
 
-[sub_resource type="RectangleShape2D" id="Court0Cover1"]
-size = Vector2(480, 24)
+[sub_resource type="RectangleShape2D" id="QueueHead"]
+size = Vector2(208, 32)
 
-[sub_resource type="RectangleShape2D" id="Court0Cover2"]
-size = Vector2(24, 130)
+[sub_resource type="RectangleShape2D" id="IntakeBench"]
+size = Vector2(128, 48)
 
-[sub_resource type="RectangleShape2D" id="Court0Cover3"]
-size = Vector2(80, 100)
+[sub_resource type="RectangleShape2D" id="ServiceCounter"]
+size = Vector2(32, 320)
 
-[sub_resource type="RectangleShape2D" id="Court1Cover0"]
-size = Vector2(420, 24)
+[sub_resource type="RectangleShape2D" id="OfficeDesk"]
+size = Vector2(160, 32)
 
-[sub_resource type="RectangleShape2D" id="Court1Cover1"]
-size = Vector2(480, 24)
+[sub_resource type="RectangleShape2D" id="CarrierBooth"]
+size = Vector2(32, 224)
 
-[sub_resource type="RectangleShape2D" id="Court1Cover2"]
-size = Vector2(24, 130)
+[sub_resource type="RectangleShape2D" id="FilingCabinets"]
+size = Vector2(192, 64)
 
-[sub_resource type="RectangleShape2D" id="Court1Cover3"]
-size = Vector2(80, 100)
+[sub_resource type="RectangleShape2D" id="DockForkliftMast"]
+size = Vector2(32, 224)
 
-[sub_resource type="RectangleShape2D" id="Court2Cover0"]
-size = Vector2(420, 24)
+[sub_resource type="RectangleShape2D" id="DockForkliftLoad"]
+size = Vector2(272, 32)
 
-[sub_resource type="RectangleShape2D" id="Court2Cover1"]
-size = Vector2(480, 24)
+[sub_resource type="RectangleShape2D" id="DockPallets"]
+size = Vector2(128, 64)
 
-[sub_resource type="RectangleShape2D" id="Court2Cover2"]
-size = Vector2(24, 130)
+[sub_resource type="RectangleShape2D" id="IntakeNorth"]
+size = Vector2(24, 272)
 
-[sub_resource type="RectangleShape2D" id="Court2Cover3"]
-size = Vector2(80, 100)
+[sub_resource type="RectangleShape2D" id="IntakeSouth"]
+size = Vector2(24, 848)
 
-[sub_resource type="RectangleShape2D" id="Court3Cover0"]
-size = Vector2(420, 24)
+[sub_resource type="RectangleShape2D" id="DockLintelWest"]
+size = Vector2(736, 24)
 
-[sub_resource type="RectangleShape2D" id="Court3Cover1"]
-size = Vector2(480, 24)
+[sub_resource type="RectangleShape2D" id="DockLintelEast"]
+size = Vector2(384, 24)
 
-[sub_resource type="RectangleShape2D" id="Court3Cover2"]
-size = Vector2(24, 130)
+[sub_resource type="RectangleShape2D" id="AlleyNorth"]
+size = Vector2(24, 336)
 
-[sub_resource type="RectangleShape2D" id="Court3Cover3"]
-size = Vector2(80, 100)
+[sub_resource type="RectangleShape2D" id="AlleySouth"]
+size = Vector2(24, 144)
 
-[sub_resource type="RectangleShape2D" id="Court0Shield0"]
-size = Vector2(24, 160)
+[node name="Layout" type="Node2D"]
+metadata/level_bounds = Rect2(0, 0, 1920, 1280)
 
-[sub_resource type="RectangleShape2D" id="Court0Shield1"]
-size = Vector2(212, 24)
-
-[sub_resource type="RectangleShape2D" id="Court1Shield0"]
-size = Vector2(24, 160)
-
-[sub_resource type="RectangleShape2D" id="Court1Shield1"]
-size = Vector2(212, 24)
-
-[sub_resource type="RectangleShape2D" id="Court2Shield0"]
-size = Vector2(24, 160)
-
-[sub_resource type="RectangleShape2D" id="Court2Shield1"]
-size = Vector2(212, 24)
-
-[sub_resource type="RectangleShape2D" id="Court3Shield0"]
-size = Vector2(24, 160)
-
-[sub_resource type="RectangleShape2D" id="Court3Shield1"]
-size = Vector2(212, 24)
-
-[sub_resource type="RectangleShape2D" id="Spine1Part0"]
-size = Vector2(24, 200)
-
-[sub_resource type="RectangleShape2D" id="Spine1Part1"]
-size = Vector2(24, 720)
-
-[sub_resource type="RectangleShape2D" id="Spine1Part2"]
-size = Vector2(24, 200)
-
-[sub_resource type="RectangleShape2D" id="Spine0Part0"]
-size = Vector2(2040, 24)
-
-[sub_resource type="RectangleShape2D" id="Spine0Part1"]
-size = Vector2(200, 24)
-
-[node name="Layout" type="Node2D" unique_id=1210004463]
-metadata/level_bounds = Rect2(0, 0, 2400, 1440)
-
-[node name="Walls" type="StaticBody2D" parent="." unique_id=1013369503]
+[node name="Walls" type="StaticBody2D" parent="."]
 collision_mask = 2
+metadata/level_title = "THE WRONG SIDE"
+metadata/landmarks = [{
+"label": "INTAKE",
+"rect": Rect2(48, 400, 480, 640),
+"style": "queue"
+}, {
+"label": "BACK OFFICE",
+"rect": Rect2(688, 80, 896, 464),
+"style": "office"
+}, {
+"label": "LOADING DOCK",
+"rect": Rect2(688, 720, 912, 480),
+"style": "loading"
+}, {
+"label": "DEPARTURES",
+"rect": Rect2(1736, 688, 136, 496),
+"style": "lane"
+}]
 
-[node name="North" type="CollisionShape2D" parent="Walls" unique_id=1373465686]
-position = Vector2(1200, -12)
+[node name="North" type="CollisionShape2D" parent="Walls"]
+position = Vector2(960, -12)
 shape = SubResource("North")
 
-[node name="South" type="CollisionShape2D" parent="Walls" unique_id=962745757]
-position = Vector2(1200, 1452)
+[node name="South" type="CollisionShape2D" parent="Walls"]
+position = Vector2(960, 1292)
 shape = SubResource("South")
 
-[node name="West" type="CollisionShape2D" parent="Walls" unique_id=1618108226]
-position = Vector2(-12, 720)
+[node name="West" type="CollisionShape2D" parent="Walls"]
+position = Vector2(-12, 640)
 shape = SubResource("West")
 
-[node name="East" type="CollisionShape2D" parent="Walls" unique_id=2120654818]
-position = Vector2(2412, 720)
+[node name="East" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1932, 640)
 shape = SubResource("East")
 
-[node name="Court0Cover0" type="CollisionShape2D" parent="Walls" unique_id=1691596799]
-position = Vector2(810, 222)
-shape = SubResource("Court0Cover0")
+[node name="QueueCounter" type="CollisionShape2D" parent="Walls"]
+position = Vector2(288, 760)
+shape = SubResource("QueueCounter")
 
-[node name="Court0Cover1" type="CollisionShape2D" parent="Walls" unique_id=1438967525]
-position = Vector2(440, 522)
-shape = SubResource("Court0Cover1")
+[node name="QueueHead" type="CollisionShape2D" parent="Walls"]
+position = Vector2(376, 560)
+shape = SubResource("QueueHead")
 
-[node name="Court0Cover2" type="CollisionShape2D" parent="Walls" unique_id=1286780491]
-position = Vector2(780, 365)
-shape = SubResource("Court0Cover2")
+[node name="IntakeBench" type="CollisionShape2D" parent="Walls"]
+position = Vector2(160, 352)
+shape = SubResource("IntakeBench")
 
-[node name="Court0Cover3" type="CollisionShape2D" parent="Walls" unique_id=2038912060]
-position = Vector2(300, 170)
-shape = SubResource("Court0Cover3")
+[node name="ServiceCounter" type="CollisionShape2D" parent="Walls"]
+position = Vector2(848, 320)
+shape = SubResource("ServiceCounter")
 
-[node name="Court1Cover0" type="CollisionShape2D" parent="Walls" unique_id=104617101]
-position = Vector2(1590, 222)
-shape = SubResource("Court1Cover0")
+[node name="OfficeDesk" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1040, 464)
+shape = SubResource("OfficeDesk")
 
-[node name="Court1Cover1" type="CollisionShape2D" parent="Walls" unique_id=1870428123]
-position = Vector2(1960, 522)
-shape = SubResource("Court1Cover1")
+[node name="CarrierBooth" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1088, 304)
+shape = SubResource("CarrierBooth")
 
-[node name="Court1Cover2" type="CollisionShape2D" parent="Walls" unique_id=93662159]
-position = Vector2(1620, 365)
-shape = SubResource("Court1Cover2")
+[node name="FilingCabinets" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1456, 208)
+shape = SubResource("FilingCabinets")
 
-[node name="Court1Cover3" type="CollisionShape2D" parent="Walls" unique_id=717195099]
-position = Vector2(2100, 170)
-shape = SubResource("Court1Cover3")
+[node name="DockForkliftMast" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1040, 848)
+shape = SubResource("DockForkliftMast")
 
-[node name="Court2Cover0" type="CollisionShape2D" parent="Walls" unique_id=993951672]
-position = Vector2(810, 1218)
-shape = SubResource("Court2Cover0")
+[node name="DockForkliftLoad" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1160, 960)
+shape = SubResource("DockForkliftLoad")
 
-[node name="Court2Cover1" type="CollisionShape2D" parent="Walls" unique_id=1874174959]
-position = Vector2(440, 918)
-shape = SubResource("Court2Cover1")
+[node name="DockPallets" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1424, 1088)
+shape = SubResource("DockPallets")
 
-[node name="Court2Cover2" type="CollisionShape2D" parent="Walls" unique_id=310232530]
-position = Vector2(780, 1075)
-shape = SubResource("Court2Cover2")
-
-[node name="Court2Cover3" type="CollisionShape2D" parent="Walls" unique_id=652579522]
-position = Vector2(300, 1270)
-shape = SubResource("Court2Cover3")
-
-[node name="Court3Cover0" type="CollisionShape2D" parent="Walls" unique_id=2142826143]
-position = Vector2(1590, 1218)
-shape = SubResource("Court3Cover0")
-
-[node name="Court3Cover1" type="CollisionShape2D" parent="Walls" unique_id=1061856397]
-position = Vector2(1960, 918)
-shape = SubResource("Court3Cover1")
-
-[node name="Court3Cover2" type="CollisionShape2D" parent="Walls" unique_id=1767466964]
-position = Vector2(1620, 1075)
-shape = SubResource("Court3Cover2")
-
-[node name="Court3Cover3" type="CollisionShape2D" parent="Walls" unique_id=1839790597]
-position = Vector2(2100, 1270)
-shape = SubResource("Court3Cover3")
-
-[node name="SealedWalls" type="StaticBody2D" parent="." unique_id=807165116]
+[node name="SealedWalls" type="StaticBody2D" parent="."]
 collision_mask = 2
 
-[node name="Court0Shield0" type="CollisionShape2D" parent="SealedWalls" unique_id=1736201522]
-position = Vector2(400, 380)
-shape = SubResource("Court0Shield0")
+[node name="IntakeNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(608, 136)
+shape = SubResource("IntakeNorth")
 
-[node name="Court0Shield1" type="CollisionShape2D" parent="SealedWalls" unique_id=1052933172]
-position = Vector2(306, 300)
-shape = SubResource("Court0Shield1")
+[node name="IntakeSouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(608, 856)
+shape = SubResource("IntakeSouth")
 
-[node name="Court1Shield0" type="CollisionShape2D" parent="SealedWalls" unique_id=942421742]
-position = Vector2(2000, 380)
-shape = SubResource("Court1Shield0")
+[node name="DockLintelWest" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(976, 640)
+shape = SubResource("DockLintelWest")
 
-[node name="Court1Shield1" type="CollisionShape2D" parent="SealedWalls" unique_id=304077171]
-position = Vector2(2094, 300)
-shape = SubResource("Court1Shield1")
+[node name="DockLintelEast" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(1728, 640)
+shape = SubResource("DockLintelEast")
 
-[node name="Court2Shield0" type="CollisionShape2D" parent="SealedWalls" unique_id=79470333]
-position = Vector2(400, 1060)
-shape = SubResource("Court2Shield0")
+[node name="AlleyNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(1696, 808)
+shape = SubResource("AlleyNorth")
 
-[node name="Court2Shield1" type="CollisionShape2D" parent="SealedWalls" unique_id=1453412307]
-position = Vector2(306, 1140)
-shape = SubResource("Court2Shield1")
+[node name="AlleySouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(1696, 1208)
+shape = SubResource("AlleySouth")
 
-[node name="Court3Shield0" type="CollisionShape2D" parent="SealedWalls" unique_id=1548911211]
-position = Vector2(2000, 1060)
-shape = SubResource("Court3Shield0")
+[node name="Gates" type="Node2D" parent="."]
 
-[node name="Court3Shield1" type="CollisionShape2D" parent="SealedWalls" unique_id=75548473]
-position = Vector2(2094, 1140)
-shape = SubResource("Court3Shield1")
-
-[node name="Spine1Part0" type="CollisionShape2D" parent="SealedWalls" unique_id=1185578536]
-position = Vector2(1200, 100)
-shape = SubResource("Spine1Part0")
-
-[node name="Spine1Part1" type="CollisionShape2D" parent="SealedWalls" unique_id=1616850777]
-position = Vector2(1200, 720)
-shape = SubResource("Spine1Part1")
-
-[node name="Spine1Part2" type="CollisionShape2D" parent="SealedWalls" unique_id=612385909]
-position = Vector2(1200, 1340)
-shape = SubResource("Spine1Part2")
-
-[node name="Spine0Part0" type="CollisionShape2D" parent="SealedWalls" unique_id=1923619148]
-position = Vector2(1020, 720)
-shape = SubResource("Spine0Part0")
-
-[node name="Spine0Part1" type="CollisionShape2D" parent="SealedWalls" unique_id=108289008]
-position = Vector2(2300, 720)
-shape = SubResource("Spine0Part1")
-
-[node name="Gates" type="Node2D" parent="." unique_id=330041604]
-
-[node name="Alpha" type="StaticBody2D" parent="Gates" unique_id=1853108566]
-position = Vector2(1200, 1160)
+[node name="Alpha" type="StaticBody2D" parent="Gates"]
+position = Vector2(608, 352)
 collision_mask = 2
 script = ExtResource("gate")
+key_id = 0
 gate_size = Vector2(24, 160)
 
-[node name="Beta" type="StaticBody2D" parent="Gates" unique_id=1380083426]
-position = Vector2(2120, 720)
+[node name="Beta" type="StaticBody2D" parent="Gates"]
+position = Vector2(1440, 640)
 collision_mask = 2
 script = ExtResource("gate")
 key_id = 1
-gate_size = Vector2(160, 24)
+gate_size = Vector2(192, 24)
 
-[node name="Gamma" type="StaticBody2D" parent="Gates" unique_id=129324651]
-position = Vector2(1200, 280)
+[node name="Gamma" type="StaticBody2D" parent="Gates"]
+position = Vector2(1696, 1056)
 collision_mask = 2
 script = ExtResource("gate")
 key_id = 2
 gate_size = Vector2(24, 160)
 
-[node name="Exit" type="Node2D" parent="." unique_id=1051153238]
-position = Vector2(1072, 150)
+[node name="Exit" type="Node2D" parent="."]
+position = Vector2(1808, 704)
 script = ExtResource("exit")
 
-[node name="Bodies" type="Node2D" parent="." unique_id=809698499]
+[node name="Bodies" type="Node2D" parent="."]
 
-[node name="PlayerBody" parent="Bodies" unique_id=205712106 instance=ExtResource("body")]
-position = Vector2(1072, 840)
+[node name="PlayerBody" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(160, 896)
 player_controlled = true
 
-[node name="District0Enemy0" parent="Bodies" unique_id=1148330919 instance=ExtResource("body")]
-position = Vector2(200, 1020)
+[node name="IntakeGuard" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(208, 656)
+
+[node name="QueueGuard" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(368, 656)
+
+[node name="RedCarrier" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(432, 256)
 key_mask = 1
 
-[node name="District0Enemy1" parent="Bodies" unique_id=847482865 instance=ExtResource("body")]
-position = Vector2(880, 1140)
+[node name="OfficeUsher" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(720, 176)
+
+[node name="CounterGunner" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(912, 352)
 has_gun = true
 
-[node name="District0Enemy2" parent="Bodies" unique_id=1351069709 instance=ExtResource("body")]
-position = Vector2(560, 840)
-
-[node name="District1Enemy0" parent="Bodies" unique_id=1531541592 instance=ExtResource("body")]
-position = Vector2(2200, 1020)
-has_gun = true
+[node name="BlueCarrier" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1168, 288)
 key_mask = 2
 
-[node name="District1Enemy1" parent="Bodies" unique_id=2063399811 instance=ExtResource("body")]
-position = Vector2(1520, 1140)
-
-[node name="District1Enemy2" parent="Bodies" unique_id=1829768846 instance=ExtResource("body")]
-position = Vector2(1840, 840)
+[node name="OfficeGunner" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1456, 416)
 has_gun = true
 
-[node name="District2Enemy0" parent="Bodies" unique_id=2107242750 instance=ExtResource("body")]
-position = Vector2(2200, 420)
+[node name="DockEscort" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1248, 816)
+
+[node name="YellowCarrier" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(880, 1008)
+has_gun = true
 key_mask = 4
 
-[node name="District2Enemy1" parent="Bodies" unique_id=200943459 instance=ExtResource("body")]
-position = Vector2(1520, 300)
+[node name="DockLoader" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(944, 1152)
+
+[node name="AlleyGunner" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1808, 848)
 has_gun = true
 
-[node name="District2Enemy2" parent="Bodies" unique_id=191105594 instance=ExtResource("body")]
-position = Vector2(1840, 600)
-
-[node name="District3Enemy0" parent="Bodies" unique_id=1612856629 instance=ExtResource("body")]
-position = Vector2(200, 420)
-has_gun = true
-
-[node name="District3Enemy1" parent="Bodies" unique_id=806774868 instance=ExtResource("body")]
-position = Vector2(880, 300)
-
-[node name="District3Enemy2" parent="Bodies" unique_id=1808929354 instance=ExtResource("body")]
-position = Vector2(560, 600)
-has_gun = true
+[node name="AlleyGuard" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(1808, 1136)

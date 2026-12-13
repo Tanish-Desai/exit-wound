@@ -1,6 +1,7 @@
 extends Control
 
 signal start_requested
+signal tutorial_requested
 signal resume_requested
 signal main_menu_requested
 signal quit_requested
@@ -35,6 +36,7 @@ var ring_position := Vector2.ZERO:
 @onready var controls: Control = $Controls
 @onready var resume_button: Button = $Actions/Resume
 @onready var start_button: Button = $Actions/Start
+@onready var tutorial_button: Button = $Actions/Tutorial
 @onready var show_controls_button: Button = $Actions/ShowControls
 @onready var main_menu_button: Button = $Actions/MainMenu
 @onready var quit_button: Button = $Actions/Quit
@@ -77,6 +79,7 @@ func _ready() -> void:
 			start_requested.emit()
 	)
 	resume_button.pressed.connect(func() -> void: resume_requested.emit())
+	tutorial_button.pressed.connect(func() -> void: tutorial_requested.emit())
 	main_menu_button.pressed.connect(func() -> void: show_confirmation("main"))
 	quit_button.pressed.connect(func() -> void: quit_requested.emit())
 	show_controls_button.pressed.connect(show_controls)
@@ -101,6 +104,7 @@ func show_menu(is_paused: bool) -> void:
 	$Backdrop.paused_menu = is_paused
 	heading.paused_menu = is_paused
 	resume_button.visible = is_paused
+	tutorial_button.visible = not is_paused
 	main_menu_button.visible = is_paused
 	quit_button.visible = not is_paused
 	start_button.text = "RESTART RUN" if is_paused else "START RUN"
@@ -109,7 +113,9 @@ func show_menu(is_paused: bool) -> void:
 	hide_confirmation(false)
 	hide_controls()
 	layout_menu()
-	select_button(resume_button if paused_menu else start_button, true)
+	var first_button: Button = resume_button if paused_menu else tutorial_button
+	first_button.grab_focus()
+	select_button(first_button, true)
 	transition_tween = presentation_tween()
 	transition_tween.tween_property(self, "modulate:a", 1.0, fade_seconds)
 

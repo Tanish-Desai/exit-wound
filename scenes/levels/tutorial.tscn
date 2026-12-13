@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/body.tscn" id="body"]
+[ext_resource type="Script" path="res://scripts/key_gate.gd" id="gate"]
+[ext_resource type="Script" path="res://scripts/level_exit.gd" id="exit"]
+
+[sub_resource type="RectangleShape2D" id="Horizontal"]
+size = Vector2(1584, 24)
+[sub_resource type="RectangleShape2D" id="Vertical"]
+size = Vector2(24, 768)
+[sub_resource type="RectangleShape2D" id="Cover"]
+size = Vector2(24, 192)
+[sub_resource type="RectangleShape2D" id="Partition"]
+size = Vector2(24, 304)
+
+[node name="Layout" type="Node2D"]
+metadata/level_bounds = Rect2(0, 0, 1536, 768)
+
+[node name="Walls" type="StaticBody2D" parent="."]
+collision_mask = 2
+metadata/level_title = "BORROWED TIME / TRAINING"
+metadata/landmarks = [{"label": "PRACTICE FLOOR", "rect": Rect2(64, 128, 560, 560), "style": "queue"}, {"label": "RED", "rect": Rect2(752, 160, 192, 448), "style": "lane"}, {"label": "BLUE", "rect": Rect2(1040, 160, 192, 448), "style": "lane"}, {"label": "DEPARTURES", "rect": Rect2(1328, 160, 176, 448), "style": "lane"}]
+
+[node name="North" type="CollisionShape2D" parent="Walls"]
+position = Vector2(768, -12)
+shape = SubResource("Horizontal")
+[node name="South" type="CollisionShape2D" parent="Walls"]
+position = Vector2(768, 780)
+shape = SubResource("Horizontal")
+[node name="West" type="CollisionShape2D" parent="Walls"]
+position = Vector2(-12, 384)
+shape = SubResource("Vertical")
+[node name="East" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1548, 384)
+shape = SubResource("Vertical")
+[node name="OrdinaryCover" type="CollisionShape2D" parent="Walls"]
+position = Vector2(400, 384)
+shape = SubResource("Cover")
+
+[node name="SealedWalls" type="StaticBody2D" parent="."]
+collision_mask = 2
+[node name="RedNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(720, 152)
+shape = SubResource("Partition")
+[node name="RedSouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(720, 616)
+shape = SubResource("Partition")
+[node name="BlueNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(1008, 152)
+shape = SubResource("Partition")
+[node name="BlueSouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(1008, 616)
+shape = SubResource("Partition")
+[node name="YellowNorth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(1296, 152)
+shape = SubResource("Partition")
+[node name="YellowSouth" type="CollisionShape2D" parent="SealedWalls"]
+position = Vector2(1296, 616)
+shape = SubResource("Partition")
+
+[node name="Gates" type="Node2D" parent="."]
+[node name="Alpha" type="StaticBody2D" parent="Gates"]
+position = Vector2(720, 384)
+script = ExtResource("gate")
+key_id = 0
+gate_size = Vector2(24, 160)
+[node name="Beta" type="StaticBody2D" parent="Gates"]
+position = Vector2(1008, 384)
+script = ExtResource("gate")
+key_id = 1
+gate_size = Vector2(24, 160)
+[node name="Gamma" type="StaticBody2D" parent="Gates"]
+position = Vector2(1296, 384)
+script = ExtResource("gate")
+key_id = 2
+gate_size = Vector2(24, 160)
+
+[node name="Exit" type="Node2D" parent="."]
+position = Vector2(1456, 384)
+script = ExtResource("exit")
+
+[node name="Bodies" type="Node2D" parent="."]
+[node name="PlayerBody" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(240, 320)
+player_controlled = true

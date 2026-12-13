@@ -27,6 +27,9 @@ func fresh_arena(combat_layout: bool = true) -> void:
 		arena.level_scenes[0] = load("res://tests/fixtures/combat_layout.tscn")
 	root.add_child(arena)
 	arena.set_process(false)
+	# Unit checks advance their clocks explicitly; passive drain must not run
+	# between assertions that inspect exact damage and body-owned health.
+	arena.set_physics_process(false)
 	for body: ArenaBody in arena.bodies:
 		body.set_physics_process(false)
 	await physics_frame
@@ -400,7 +403,7 @@ func run() -> void:
 			await create_timer(arena.clear_fade_seconds + arena.clear_hold_seconds + arena.clear_to_black_seconds + 0.1, true, false, true).timeout
 			check(not arena.finished and arena.player == survivor and survivor.health == 73.0 and survivor.has_gun, "Auto progression must preserve the surviving body, health, and weapon")
 		else:
-			check(not arena.advancing and arena.level_cleared and arena.get_node("HUD/Outcome").text == "CLEARED", "Final clear must end the run without a fourth level")
+			check(arena.advancing and arena.level_cleared and arena.get_node("HUD/Outcome").text == "CLEARED", "Third objective clear must advance to the existing boss encounter")
 
 	await fresh_arena()
 	old = arena.bodies[1]

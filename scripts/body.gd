@@ -3,6 +3,8 @@ extends CharacterBody2D
 
 const BULLET_SCRIPT = preload("res://scripts/bullet.gd")
 const DEATH_ICON = preload("res://scripts/death_icon.gd")
+const BODY_ART = preload("res://scripts/body_art.gd")
+var body_art: BodyArt = BODY_ART.new()
 
 signal damaged(body: ArenaBody, attacker: ArenaBody)
 signal died(body: ArenaBody)
@@ -76,7 +78,15 @@ var boss_dash_cooldown_left: float = 0.0
 var boss_dash_direction: Vector2 = Vector2.ZERO
 var boss_dash_has_hit: bool = false
 
-var aggro: bool = false
+var aggro: bool = false:
+	set(value):
+		if value and not aggro:
+			alert_elapsed = 0.0
+		aggro = value
+		if not value:
+			alert_elapsed = -1.0
+var alert_elapsed: float = -1.0
+const ALERT_DURATION: float = 1.1
 
 var health: float = 100.0
 var alive: bool = true
@@ -101,6 +111,15 @@ func _ready() -> void:
 	health = max_health
 
 func _process(delta: float) -> void:
+	if arena == null or not arena.finished:
+		body_art.advance(delta, delta / maxf(Engine.time_scale, 0.001), self)
+		queue_redraw()
+	# Alert presentation uses real time, inherits pause, and ignores slow motion.
+	if alert_elapsed >= 0.0:
+		alert_elapsed += delta / maxf(Engine.time_scale, 0.001)
+		if alert_elapsed >= ALERT_DURATION:
+			alert_elapsed = -1.0
+		queue_redraw()
 	if flash_left > 0.0:
 		# Keep the hit readable but brief even during swap slow motion.
 		flash_left = maxf(0.0, flash_left - delta / maxf(Engine.time_scale, 0.001))
@@ -130,7 +149,7 @@ func _physics_process(delta: float) -> void:
 			return
 		facing = global_position.direction_to(get_global_mouse_position())
 		update_player_movement(Input.get_vector("move_left", "move_right", "move_up", "move_down"), delta)
-		if health > 0.0 and Input.is_action_pressed("punch") and cooldown <= 0.0:
+		if health > 0.0 and Input.is_action_pressed("punch") and cooldown <= 0.0 and arena.can_player_attack():
 			attack()
 	else:
 		update_enemy(delta)
@@ -382,6 +401,7 @@ func shoot() -> void:
 		return
 	cooldown = gun_player_cooldown if player_controlled else gun_enemy_cooldown
 	shot_flash = 0.12
+	body_art.play_attack(true)
 	var bullet = BULLET_SCRIPT.new()
 	bullet.shooter = self
 	bullet.arena = arena
@@ -402,6 +422,7 @@ func punch() -> void:
 		return
 	cooldown = 0.42 if player_controlled else 0.95
 	punch_flash = 0.12
+	body_art.play_attack(false)
 	var effective_punch_range: float = punch_range * global_scale.x
 	var damage: float = player_damage if player_controlled else enemy_damage
 	for target: ArenaBody in arena.bodies:
@@ -425,6 +446,7 @@ func take_damage(amount: float, attacker: ArenaBody) -> void:
 	health = maxf(0.0, health - amount)
 	if amount > 0.0:
 		flash_left = damage_flash_seconds
+		body_art.hit_left = 0.16
 	damaged.emit(self, attacker)
 	if health <= 0.0:
 		if player_controlled:
@@ -480,9 +502,7 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 			DEATH_ICON.heart(canvas, tint)
 		return
 	if not alive:
-		var corpse_color: Color = damage_tint(Color.WHITE if outline_only else Color("43505a"))
-		canvas.draw_line(Vector2(-8, -8), Vector2(8, 8), corpse_color, 3.0)
-		canvas.draw_line(Vector2(8, -8), Vector2(-8, 8), corpse_color, 3.0)
+		body_art.draw(canvas, self, visual_transform(canvas), outline_only)
 		return
 	if outline_only:
 		draw_outline_visuals(canvas)
@@ -492,11 +512,10 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 	if not player_visuals and health < max_health:
 		tint = Color("efac70")
 	tint = damage_tint(tint)
-	canvas.draw_circle(Vector2.ZERO, 15.0, tint)
-	canvas.draw_line(facing * 9.0, facing * 23.0, Color("14232b"), 5.0)
-	if has_gun:
-		canvas.draw_line(facing * 12.0, facing * 34.0, tint, 7.0)
-		canvas.draw_line(facing * 15.0, facing * 31.0, Color("14232b"), 3.0)
+	body_art.draw(canvas, self, visual_transform(canvas))
+	if health < max_health and not player_visuals:
+		# Wounds remain readable without recoloring the guard's uniform.
+		canvas.draw_arc(Vector2.ZERO, 18.0, 0.3, 1.1, 10, Color("efac70"), 2.0, true)
 	if shot_flash > 0.0:
 		canvas.draw_circle(facing * 34.0, 5.0, Color("efac70"))
 	if has_gun and player_visuals:
@@ -520,6 +539,8 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 		)
 	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color("293943"))
 	canvas.draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), tint)
+	if not player_controlled and alert_elapsed >= 0.0:
+		draw_alert(canvas)
 	if fatal_left >= 0.0:
 		canvas.draw_arc(Vector2.ZERO, 25.0, 0, TAU, 32, Color("efac70"), 2.0)
 	var key_count: int = 0
@@ -529,6 +550,16 @@ func draw_visuals(canvas: CanvasItem, outline_only: bool = false) -> void:
 			var font: Font = ThemeDB.fallback_font
 			canvas.draw_string(font, Vector2(-5, -57 - key_count * 19), ["α", "β", "γ"][key_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LevelKey.COLORS[key_id])
 			key_count += 1
+
+func draw_alert(canvas: CanvasItem) -> void:
+	var entry: float = clampf(alert_elapsed / 0.28, 0.0, 1.0)
+	var exit: float = clampf((alert_elapsed - 0.85) / 0.25, 0.0, 1.0)
+	# An overshooting spring gives the mark a quick bounce into place.
+	var bounce: float = 1.0 - exp(-7.0 * entry) * cos(entry * 12.0)
+	var height: float = lerpf(-50.0, -42.0, bounce) - exit * exit * 8.0
+	var color := Color("efac70", (1.0 - exit) * minf(entry * 3.0, 1.0))
+	canvas.draw_line(Vector2(0, height - 9), Vector2(0, height + 1), color, 3.5, true)
+	canvas.draw_circle(Vector2(0, height + 7), 2.0, color)
 
 func draw_swap_ring(canvas: CanvasItem) -> void:
 	var grey := Color("647078")
@@ -549,20 +580,12 @@ func draw_swap_ring(canvas: CanvasItem) -> void:
 		canvas.draw_arc(Vector2.ZERO, radius, -PI * 0.5, -PI * 0.5 + TAU * progress, 64, cyan, 2.5, true)
 
 func draw_outline_visuals(canvas: CanvasItem) -> void:
-	canvas.draw_circle(Vector2.ZERO, 15.0, Color.BLACK)
-	canvas.draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 48, damage_tint(Color.WHITE), 1.0, true)
-	draw_outlined_segment(canvas, facing * 9.0, facing * 23.0, 5.0)
-	if has_gun:
-		draw_outlined_segment(canvas, facing * 12.0, facing * 34.0, 7.0)
+	body_art.draw(canvas, self, visual_transform(canvas), true)
 	if has_player_visuals():
 		canvas.draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 48, Color.WHITE, 1.0, true)
 	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color.BLACK)
 	canvas.draw_rect(Rect2(-20, -32, 40, 4), Color.WHITE, false, 1.0)
 	canvas.draw_rect(Rect2(-20, -32, 40 * health / max_health, 4), Color.WHITE, false, 1.0)
 
-func draw_outlined_segment(canvas: CanvasItem, start: Vector2, end: Vector2, width: float) -> void:
-	var normal: Vector2 = start.direction_to(end).orthogonal() * width * 0.5
-	var corners := PackedVector2Array([start + normal, end + normal, end - normal, start - normal])
-	canvas.draw_colored_polygon(corners, Color.BLACK)
-	corners.append(corners[0])
-	canvas.draw_polyline(corners, Color.WHITE, 1.0, true)
+func visual_transform(canvas: CanvasItem) -> Transform2D:
+	return Transform2D.IDENTITY if canvas == self else get_viewport().get_canvas_transform() * global_transform

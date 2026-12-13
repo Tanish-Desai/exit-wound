@@ -54,6 +54,8 @@ roguelike built around body swapping and inherited weapons.
   easing. Export zoom and follow strength; snap on level load/restart only.
 - Enemies acquire aggro only inside their exported sensing distance with a
   clear wall-free view. Once alerted they pursue; new enemy occupants reset aggro.
+- Newly alerted enemies briefly show a bouncing exclamation mark that fades out.
+  Alert presentation uses real time, inherits pause, and clears on possession.
 - Receiving positive attack damage also alerts enemies beyond sensing range;
   gunner firing range and on-screen restrictions still apply.
 - Enemy gunners track/fire only inside their exported engagement distance,
@@ -131,6 +133,8 @@ roguelike built around body swapping and inherited weapons.
   screen's typography. Ease music down to 45% pitch and playback speed.
 - Death animation and outcome transition inherit pause. Restart restores the
   normal presentation and music.
+- Restart after Game Over retries the current level with its entry body,
+  health, and weapon. Restart during active play still starts a fresh run.
 
 - Defeat titles randomly select Body Less, Ghosted, Stranded, or Second Death
   once per death, with a small GAME OVER subtext. No decorative skull beneath

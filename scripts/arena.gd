@@ -4,6 +4,8 @@ signal restart_requested
 signal level_loaded
 
 const LEVELS: Array[String] = ["res://scenes/levels/level_1.tscn", "res://scenes/levels/level_2.tscn", "res://scenes/levels/level_3.tscn", "res://scenes/levels/level_boss.tscn"]
+const DEPOT_SCENERY = preload("res://scripts/depot_scenery.gd")
+var scenery: DepotScenery
 @export var level_scenes: Array[PackedScene] = [preload(LEVELS[0]), preload(LEVELS[1]), preload(LEVELS[2]), preload(LEVELS[3])]
 var level_index: int = 0
 var advancing: bool = false
@@ -54,6 +56,8 @@ var swap_blockers: Array[Rect2] = []
 var gates: Array[KeyGate] = []
 var opened_keys: int = 0
 var level_exit: LevelExit
+var level_entry_body: PackedScene
+var level_entry_health: float = 100.0
 var grid := AStarGrid2D.new()
 @onready var swap_parasite: SwapParasite = $SwapFocus/Parasite
 @export var hp_drain_per_second: float = 2.0
@@ -70,6 +74,7 @@ var grid := AStarGrid2D.new()
 @export var spawn_radius: float = 400.0
 
 var boss_active: bool = false
+var boss_reinforcements_spawned: int = 0
 var boss: ArenaBody = null
 var spawn_timer: Timer
 
@@ -78,6 +83,11 @@ var ejected_boss: ArenaBody = null
 
 func _ready() -> void:
 	setup_input()
+	scenery = DEPOT_SCENERY.new()
+	scenery.name = "DepotScenery"
+	scenery.arena = self
+	add_child(scenery)
+	level_loaded.connect(scenery.rebuild)
 	Music.start_gameplay()
 	advance_timer = Timer.new()
 	advance_timer.one_shot = true
@@ -175,6 +185,14 @@ func load_level(index: int) -> void:
 			gates.append(gate)
 			gate.unlocked.connect(_on_gate_unlocked)
 	level_exit = get_node_or_null("Exit") as LevelExit
+	# Layout extraction clears ownership. PackedScene only saves owned children,
+	# so restore the body's descendants before capturing its retry checkpoint.
+	# Otherwise the revived CharacterBody2D has no CollisionShape2D at all.
+	for descendant: Node in player.find_children("*", "", true, false):
+		descendant.owner = player
+	level_entry_body = PackedScene.new()
+	level_entry_body.pack(player)
+	level_entry_health = player.health
 	update_exit_lock()
 	rebuild_navigation()
 	update_targeting_speed()
@@ -182,6 +200,23 @@ func load_level(index: int) -> void:
 	$HUD/Outcome.reveal_level()
 	level_loaded.emit()
 	queue_redraw()
+
+func restart_level() -> void:
+	# Restore the body as it entered this level, rather than its fatal state.
+	if speed_tween != null and speed_tween.is_valid():
+		speed_tween.kill()
+	targeting_slowed = false
+	Engine.time_scale = 1.0
+	var checkpoint: PackedScene = level_entry_body
+	var entry_health: float = level_entry_health
+	var old_player: ArenaBody = player
+	player = checkpoint.instantiate() as ArenaBody
+	$Bodies.add_child(player)
+	player.health = entry_health
+	old_player.queue_free()
+	load_level(level_index)
+	Music.start_gameplay()
+	Music.pitch_scale = 1.0
 
 func rebuild_navigation() -> void:
 	wall_rects.assign(normal_wall_rects + sealed_wall_rects)
@@ -212,6 +247,7 @@ func rebuild_navigation() -> void:
 func start_boss_encounter(boss_body: ArenaBody) -> void:
 	boss = boss_body
 	boss_active = true
+	boss_reinforcements_spawned = 0
 	spawn_timer.start()
 
 func stop_boss_encounter() -> void:
@@ -226,21 +262,50 @@ func spawn_enemy() -> void:
 		return
 	var alive_enemies := 0
 	for body in bodies:
-		if is_instance_valid(body) and body.alive and not body.is_boss:
+		if is_instance_valid(body) and body.alive and not body.is_boss and not body.player_controlled:
 			alive_enemies += 1
 	if alive_enemies >= max_spawned_enemies:
+		return
+	# The court has cover and real boundaries now. Choose a clear, connected
+	# landing before instantiating; never create reinforcements inside an island
+	# or outside the arena when the boss approaches an edge.
+	var spawn_position := Vector2.ZERO
+	var found_position: bool = false
+	var first_angle: float = randf() * TAU
+	for attempt: int in range(24):
+		var angle: float = first_angle + attempt * TAU / 24.0
+		var candidate: Vector2 = boss.global_position + Vector2.from_angle(angle) * spawn_radius
+		if not level_bounds.grow(-32.0).has_point(candidate):
+			continue
+		var blocked: bool = false
+		for wall: Rect2 in wall_rects:
+			if wall.grow(24.0).has_point(candidate):
+				blocked = true
+				break
+		for body: ArenaBody in bodies:
+			if body.alive and candidate.distance_to(body.global_position) < maxf(minimum_enemy_distance, 48.0):
+				blocked = true
+				break
+		if blocked or find_route(boss.global_position, candidate).is_empty():
+			continue
+		spawn_position = candidate
+		found_position = true
+		break
+	if not found_position:
 		return
 	var enemy := enemy_scene.instantiate() as ArenaBody
 	if enemy == null:
 		return
+	# Alternate successful arrivals so every pair includes a possessable gunner.
+	# Failed landings and the population cap must not advance the sequence.
+	enemy.has_gun = boss_reinforcements_spawned % 2 == 1
 	$Bodies.add_child(enemy)
-	var angle := randf() * TAU
-	var offset := Vector2.RIGHT.rotated(angle) * spawn_radius
-	enemy.global_position = boss.global_position + offset
+	enemy.global_position = spawn_position
 	enemy.arena = self
 	enemy.damaged.connect(_on_body_damaged)
 	enemy.died.connect(_on_body_died)
 	bodies.append(enemy)
+	boss_reinforcements_spawned += 1
 
 func _on_gate_unlocked(gate: KeyGate) -> void:
 	opened_keys |= 1 << gate.key_id
@@ -272,6 +337,9 @@ func _physics_process(_delta: float) -> void:
 				swap_left = normal_window
 			select_target()
 			update_targeting_speed()
+
+func can_player_attack() -> bool:
+	return true
 
 func update_objectives() -> void:
 	if finished or not is_instance_valid(player) or not player.alive or player.health <= 0.0:
@@ -330,7 +398,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if restart_requested.has_connections():
 			restart_requested.emit()
 		else:
-			get_tree().reload_current_scene()
+			if finished and not level_cleared:
+				restart_level()
+			else:
+				get_tree().reload_current_scene()
 		return
 	if finished:
 		return
@@ -648,23 +719,6 @@ func hostile_count() -> int:
 	return count
 
 func _draw() -> void:
-	draw_rect(level_bounds, Color("101d26"))
-	for x: int in range(int(level_bounds.position.x), int(level_bounds.end.x), 32):
-		draw_line(Vector2(x, level_bounds.position.y), Vector2(x, level_bounds.end.y), Color("182832"))
-	for y: int in range(int(level_bounds.position.y), int(level_bounds.end.y), 32):
-		draw_line(Vector2(level_bounds.position.x, y), Vector2(level_bounds.end.x, y), Color("182832"))
-	for rect: Rect2 in normal_wall_rects:
-		draw_rect(rect, Color("334650"))
-		draw_rect(rect, Color("52616a"), false, 1.0)
-	for rect: Rect2 in sealed_wall_rects:
-		draw_rect(rect, Color("222435"))
-		draw_rect(rect, Color("a397bf"), false, 2.0)
-		if rect.size.y > rect.size.x:
-			for y: int in range(int(rect.position.y + 8), int(rect.end.y - 4), 16):
-				draw_line(Vector2(rect.position.x + 4, y), Vector2(rect.end.x - 4, y + 6), Color("655d7c"), 2.0)
-		else:
-			for x: int in range(int(rect.position.x + 8), int(rect.end.x - 4), 16):
-				draw_line(Vector2(x, rect.position.y + 4), Vector2(x + 6, rect.end.y - 4), Color("655d7c"), 2.0)
 	if not is_instance_valid(player) or finished:
 		return
 	if is_swap_window_open():

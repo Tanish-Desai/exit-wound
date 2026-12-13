@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/arena.tscn" id="arena"]
+[ext_resource type="Script" path="res://scripts/tutorial.gd" id="tutorial"]
+[ext_resource type="PackedScene" path="res://scenes/levels/tutorial.tscn" id="layout"]
+[ext_resource type="Script" path="res://scripts/tutorial_hud.gd" id="hud"]
+
+[node name="Tutorial" instance=ExtResource("arena")]
+script = ExtResource("tutorial")
+level_scenes = Array[PackedScene]([ExtResource("layout")])
+
+[node name="SwapIndicator" parent="HUD" index="1"]
+offset_top = 90.0
+offset_bottom = 190.0
+
+[node name="Tutorial" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("hud")

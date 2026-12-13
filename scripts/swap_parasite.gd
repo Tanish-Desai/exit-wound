@@ -92,8 +92,15 @@ func _process(delta: float) -> void:
 	while not trail_ages.is_empty() and trail_ages[0] > trail_seconds:
 		trail_ages.pop_front()
 		trail.remove_at(0)
-	trail.append(focus_position)
-	trail_ages.append(0.0)
+	# Bound draw work on uncapped displays and coalesce stationary samples.
+	if trail.is_empty() or trail[trail.size() - 1].distance_squared_to(focus_position) > 0.25:
+		trail.append(focus_position)
+		trail_ages.append(0.0)
+	elif not trail_ages.is_empty():
+		trail_ages[trail_ages.size() - 1] = 0.0
+	while trail.size() > 48:
+		trail.remove_at(0)
+		trail_ages.pop_front()
 	queue_redraw()
 
 func entry_progress() -> float:
@@ -128,40 +135,27 @@ func draw_tether(scale: float) -> void:
 func draw_trail(entry: float, scale: float) -> void:
 	if trail.size() < 2:
 		return
-	var centers := PackedVector2Array()
-	var edges := PackedVector2Array()
-	for i: int in range(trail.size()):
-		var freshness: float = 1.0 - clampf(trail_ages[i] / trail_seconds, 0.0, 1.0)
-		var point: Vector2 = trail[i].lerp(focus_position, entry)
-		var tangent: Vector2 = direction
-		if i + 1 < trail.size() and trail[i].distance_squared_to(trail[i + 1]) > 0.01:
-			tangent = trail[i].direction_to(trail[i + 1])
-		var width: float = blob_radius * 0.65 * freshness * scale
-		width *= 1.0 + 0.16 * sin(freshness * TAU * 2.0 + elapsed * 30.0)
-		centers.append(point)
-		edges.append(tangent.orthogonal() * width)
+	# The old tapered triangle strip produced almost-collinear world-space
+	# triangles during entry. Avoid polygon triangulation entirely for the trail.
+	var pixel_scale: float = maxf(get_viewport().get_canvas_transform().get_scale().x, 0.001)
 	for pass_index: int in range(2):
 		var inset: float = 1.0 if pass_index == 0 else 0.65
 		var color: Color = EDGE if pass_index == 0 else FLESH
-		for i: int in range(centers.size()):
-			if i % 3 == 0:
-				draw_circle(centers[i], edges[i].length() * 1.2 * inset, color, true, -1.0, true)
-			if i + 1 == centers.size():
+		for i: int in range(trail.size() - 1):
+			var freshness: float = 1.0 - clampf(trail_ages[i] / trail_seconds, 0.0, 1.0)
+			var radius: float = blob_radius * 0.65 * freshness * scale * inset
+			radius *= 1.0 + 0.16 * sin(freshness * TAU * 2.0 + elapsed * 30.0)
+			if radius * pixel_scale < 0.5:
 				continue
-			var a: Vector2 = centers[i] + edges[i] * inset
-			var b: Vector2 = centers[i + 1] + edges[i + 1] * inset
-			var c: Vector2 = centers[i + 1] - edges[i + 1] * inset
-			var d: Vector2 = centers[i] - edges[i] * inset
-			fill_triangle(a, b, d, color)
-			fill_triangle(b, c, d, color)
-
-func fill_triangle(a: Vector2, b: Vector2, c: Vector2, color: Color) -> void:
-	# Stationary/merging samples have zero area and cannot be triangulated.
-	if absf((b - a).cross(c - a)) > 0.01:
-		draw_colored_polygon(PackedVector2Array([a, b, c]), color)
+			var start: Vector2 = trail[i].lerp(focus_position, entry)
+			var end: Vector2 = trail[i + 1].lerp(focus_position, entry)
+			if start.distance_squared_to(end) > 0.01:
+				draw_line(start, end, color, radius * 2.0, true)
+			draw_circle(start, radius, color, true, -1.0, true)
+			draw_circle(end, radius, color, true, -1.0, true)
 
 func draw_blob(center: Vector2, radius: float, stretch: float) -> void:
-	if radius < 0.05:
+	if radius * get_viewport().get_canvas_transform().get_scale().x < 0.5:
 		return
 	var outline := PackedVector2Array()
 	var inside := PackedVector2Array()

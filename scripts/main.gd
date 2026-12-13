@@ -1,6 +1,7 @@
 extends Node
 
 const ARENA: PackedScene = preload("res://scenes/arena.tscn")
+const TUTORIAL: PackedScene = preload("res://scenes/tutorial.tscn")
 
 @export_range(0.0, 0.3, 0.01) var pause_zoom_out_fraction: float = 0.12
 
@@ -13,6 +14,7 @@ var camera_tween: Tween
 func _ready() -> void:
 	Music.stop_for_menu()
 	menu.start_requested.connect(start_from_menu)
+	menu.tutorial_requested.connect(tutorial_from_menu)
 	menu.resume_requested.connect(resume_game)
 	menu.main_menu_requested.connect(return_to_main_menu)
 	menu.quit_requested.connect(quit_game)
@@ -31,7 +33,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				pause_game()
 
-func start_game() -> void:
+func start_game(scene: PackedScene = ARENA) -> void:
 	stop_camera_tween()
 	# Free the previous arena before creating another so its exit restores speed first.
 	if is_instance_valid(arena):
@@ -39,12 +41,22 @@ func start_game() -> void:
 		arena.queue_free()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	arena = ARENA.instantiate()
+	arena = scene.instantiate()
 	arena.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(arena)
-	arena.restart_requested.connect(start_game)
+	arena.restart_requested.connect(restart_game)
+	if arena.has_signal("tutorial_finished"):
+		arena.tutorial_finished.connect(func() -> void: start_game.call_deferred())
 	menu.hide()
 	Music.start_gameplay()
+
+func restart_game() -> void:
+	if is_instance_valid(arena) and arena.has_method("retry_lesson"):
+		arena.retry_lesson()
+	elif is_instance_valid(arena) and arena.finished and not arena.level_cleared:
+		arena.restart_level()
+	else:
+		start_game()
 
 func start_from_menu() -> void:
 	if transitioning:
@@ -52,6 +64,14 @@ func start_from_menu() -> void:
 	transitioning = true
 	await menu.fade_out()
 	start_game()
+	transitioning = false
+
+func tutorial_from_menu() -> void:
+	if transitioning:
+		return
+	transitioning = true
+	await menu.fade_out()
+	start_game(TUTORIAL)
 	transitioning = false
 
 func pause_game() -> void:

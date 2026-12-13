@@ -1,63 +1,87 @@
-[gd_scene format=3 uid="uid://c04107w1g0fi3"]
+[gd_scene format=3]
 
-[ext_resource type="PackedScene" uid="uid://bhgk2guwb7ary" path="res://scenes/body.tscn" id="body"]
-[ext_resource type="Script" uid="uid://djumcric8gjau" path="res://scripts/level_exit.gd" id="exit"]
+[ext_resource type="PackedScene" path="res://scenes/body.tscn" id="body"]
+[ext_resource type="Script" path="res://scripts/key_gate.gd" id="gate"]
+[ext_resource type="Script" path="res://scripts/level_exit.gd" id="exit"]
 
 [sub_resource type="RectangleShape2D" id="North"]
-size = Vector2(3408, 24)
+size = Vector2(1584, 24)
 
 [sub_resource type="RectangleShape2D" id="South"]
-size = Vector2(3408, 24)
+size = Vector2(1584, 24)
 
 [sub_resource type="RectangleShape2D" id="West"]
-size = Vector2(24, 2016)
+size = Vector2(24, 1024)
 
 [sub_resource type="RectangleShape2D" id="East"]
-size = Vector2(24, 2016)
+size = Vector2(24, 1024)
 
-[node name="Layout" type="Node2D" unique_id=1155801008]
-metadata/level_bounds = Rect2(0, 0, 3360, 2016)
+[sub_resource type="RectangleShape2D" id="WestIsland"]
+size = Vector2(192, 96)
 
-[node name="Walls" type="StaticBody2D" parent="." unique_id=676745059]
+[sub_resource type="RectangleShape2D" id="NorthIsland"]
+size = Vector2(160, 160)
+
+[sub_resource type="RectangleShape2D" id="EastIsland"]
+size = Vector2(192, 96)
+
+[node name="Layout" type="Node2D"]
+metadata/level_bounds = Rect2(0, 0, 1536, 1024)
+
+[node name="Walls" type="StaticBody2D" parent="."]
 collision_mask = 2
+metadata/level_title = "DEMOLITION COURT"
+metadata/landmarks = [{
+"label": "DEMOLITION",
+"rect": Rect2(128, 96, 1280, 832),
+"style": "crossing"
+}]
 
-[node name="North" type="CollisionShape2D" parent="Walls" unique_id=614274176]
-position = Vector2(1003.25, -12)
-scale = Vector2(0.6, 0.6)
+[node name="North" type="CollisionShape2D" parent="Walls"]
+position = Vector2(768, -12)
 shape = SubResource("North")
 
-[node name="South" type="CollisionShape2D" parent="Walls" unique_id=842696614]
-position = Vector2(1003.25, 1212.25)
-scale = Vector2(0.6, 0.6)
+[node name="South" type="CollisionShape2D" parent="Walls"]
+position = Vector2(768, 1036)
 shape = SubResource("South")
 
-[node name="West" type="CollisionShape2D" parent="Walls" unique_id=2090460752]
-position = Vector2(-12, 600)
-scale = Vector2(0.6, 0.6)
+[node name="West" type="CollisionShape2D" parent="Walls"]
+position = Vector2(-12, 512)
 shape = SubResource("West")
 
-[node name="East" type="CollisionShape2D" parent="Walls" unique_id=806053378]
-position = Vector2(2018.5, 600)
-scale = Vector2(0.6, 0.6)
+[node name="East" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1548, 512)
 shape = SubResource("East")
 
-[node name="SealedWalls" type="StaticBody2D" parent="." unique_id=849149692]
+[node name="WestIsland" type="CollisionShape2D" parent="Walls"]
+position = Vector2(448, 352)
+shape = SubResource("WestIsland")
+
+[node name="NorthIsland" type="CollisionShape2D" parent="Walls"]
+position = Vector2(976, 288)
+shape = SubResource("NorthIsland")
+
+[node name="EastIsland" type="CollisionShape2D" parent="Walls"]
+position = Vector2(1104, 704)
+shape = SubResource("EastIsland")
+
+[node name="SealedWalls" type="StaticBody2D" parent="."]
 collision_mask = 2
 
-[node name="Gates" type="Node2D" parent="." unique_id=554361690]
+[node name="Gates" type="Node2D" parent="."]
 
-[node name="Exit" type="Node2D" parent="." unique_id=1216054664]
-position = Vector2(276, 205)
+[node name="Exit" type="Node2D" parent="."]
+position = Vector2(128, 128)
 script = ExtResource("exit")
 
-[node name="Bodies" type="Node2D" parent="." unique_id=1856050602]
+[node name="Bodies" type="Node2D" parent="."]
 
-[node name="PlayerBody" parent="Bodies" unique_id=749765082 instance=ExtResource("body")]
-position = Vector2(1500.8, 1176)
+[node name="PlayerBody" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(256, 768)
 player_controlled = true
 
-[node name="TankBoss" parent="Bodies" unique_id=1522382164 instance=ExtResource("body")]
-position = Vector2(541, 1041)
+[node name="TankBoss" parent="Bodies" instance=ExtResource("body")]
+position = Vector2(688, 768)
 scale = Vector2(2, 2)
 max_health = 1000.0
 is_boss = true

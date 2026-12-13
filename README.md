@@ -16,10 +16,20 @@ To rebuild with the matching Godot export templates installed:
 godot --headless --path . --export-release "Windows Desktop" "exports/win64/v1/exit-wound_v1.exe"
 ```
 
-Godot 4 prototype with three handcrafted levels. Open `project.godot` and press
+Godot 4 prototype with three handcrafted objective levels and a boss court. Open `project.godot` and press
 F5 to launch the start menu. F6 on the arena scene runs combat directly for development.
-Uses procedural placeholder shapes; no asset downloads
-or plugins are required.
+Uses original overhead guard sprites, animated parasite possession, and a procedurally
+dressed industrial depot. No asset downloads or plugins are required.
+
+Linux uses the Mobile Vulkan renderer to bypass an observed AMD Radeon 780M /
+Mesa OpenGL GPU memory fault during gameplay. Other platforms retain Compatibility.
+This is a driver workaround; the intermittent fault was confirmed in kernel logs,
+but could not be reproduced reliably in a short attack check. To exercise real
+attack, damage and death rendering, run on a display:
+
+```sh
+godot --path . --script res://tests/attack_render_test.gd
+```
 
 ## Controls
 
@@ -30,7 +40,7 @@ or plugins are required.
   when the mouse moves. Right mouse / E confirms that selection.
 - Q: self-damage and emergency escape.
 - Escape: pause / resume; return from the controls screen to its menu.
-- R: restart the run from level 1, including during play.
+- R: retry the current level after Game Over; during play, restart the run from level 1.
 - L: toggle enemy movement freeze (enemies can still attack).
 - K: toggle enemy attacks (cancels pending punches; enemies can still move).
 
@@ -40,7 +50,7 @@ the start and pause menus. The upper-left HUD shows three large colored key
 icons, brightening when carried or used to open their gate. Gameplay has no
 bottom text tips or numeric swap cooldown label.
 
-The title menu offers **Start Run**, **Controls**, and **Quit**, beside the large
+The title menu offers **Learn to Play** (focused by default), **Start Run**, **Controls**, and **Quit**, beside the large
 EXIT WOUND lettering. The pause menu uses **STILL HERE / PAUSED**, with **Resume**,
 **Restart Run**, **Controls**, and **Quit to Menu**. Restart and leaving the run
 open small translucent confirmations; Escape cancels them. Outlined grey-cyan
@@ -59,8 +69,35 @@ track running at normal pitch through a 550 Hz high-pass filter and 5.5 kHz
 low-pass filter for a thin old-stereo sound. Resuming bypasses both filters
 and restores the existing swap slow-motion pitch behavior.
 
-White bodies are healthy enemies, orange bodies are tainted, and the mint
-double-ring body is the player. Enemy arcs telegraph punches. During a swap
+## Tutorial
+
+Choose **Learn to Play** for a short, replayable practice level. Sixteen small
+drills introduce movement and HP drain, fists, hit-triggered swapping, recovery,
+guns and dodging, Q, mouse-wheel selection through ordinary cover, sealed barriers,
+both methods of acquiring keys, all three gates, the minimap, fatal escapes,
+boss dashes and timed boss possession/ejection, and the exit objective. Each drill
+checks the actual action before offering Continue. The swap-to-recovery and
+red/blue/yellow gate sequence retain their preceding body and key consequences.
+
+Instructions wait safely for **Try It**, and successful drills stop combat while
+the result is explained. Active practice uses the real damage, HP drain, windows,
+ranges and recovery; passive sparring partners isolate the early lessons and the
+practice boss has reduced HP. Failed attempts can always be retried with **R** or
+**Retry Lesson**. Tutorial instructions and HP feedback are confined to this level.
+
+**Skip Tutorial** stays in the upper-right corner, including after a failed drill.
+Both skipping and completing training start level 1 with full HP, fists and no
+keys. **Start Run** on the title menu still starts gameplay directly. Esc uses
+the existing pause menu; restarting the run from that menu starts normal gameplay.
+F6 on `scenes/tutorial.tscn` runs training directly for development.
+
+Run the brief tutorial check with `godot --headless --path . --script
+res://tests/tutorial_test.gd`. On a display, omit `--headless` and append
+`-- --screenshots` to capture wide/narrow tutorial layouts in `/tmp/npc-tutorial-*.png`.
+
+Guards retain their olive uniforms across possession. Orange health bars and wound
+arcs identify tainted enemies; a swimming cyan crescent inside the host and the
+readiness ring identify the player. Enemy arcs telegraph punches. During a swap
 window, eligible bodies have mint rings and the selected target has a white ring.
 
 ## Current rules and tuning
@@ -71,7 +108,7 @@ Full-health enemies without keys are eligible during an open swap window,
 entering player control at 50% maximum health. Key carriers must first be
 wounded to 75% HP or less (one bullet or punch). Tainted bodies
 keep their existing health. Range and window requirements still apply.
-Swaps ignore ordinary walls. Violet hatched **sealed walls** and closed colored
+Swaps ignore ordinary walls. Violet-gasketed reinforced **sealed walls** and closed colored
 gates block swapping, movement, attacks, and enemy sight. Each window allows
 one exchange of occupants. Bodies retain their position, health, keys, and
 fatal countdown.
@@ -115,7 +152,7 @@ There is no procedural generation or parry yet.
 
 ## Guns
 
-The player starts unarmed. Two enemies have guns (visible barrels); swapping
+The player starts unarmed. The objective maps have 4, 7, then 10 gunners (visible barrels); swapping
 into one gives the player that body's gun, and swapping out leaves it behind.
 The barrel identifies a gun-equipped body. Guns have unlimited ammunition for this
 prototype and fire moving bullets at 650 pixels per simulation second, with 500-pixel range and
@@ -163,6 +200,7 @@ godot --headless --path . --editor --import --quit
 godot --headless --path . --script res://tests/core_test.gd
 godot --headless --path . --script res://tests/menu_test.gd
 godot --headless --path . --script res://tests/objective_test.gd
+godot --headless --path . --script res://tests/level_design_test.gd
 ```
 
 The regression script checks combat, swap eligibility and window expiry,
@@ -201,19 +239,34 @@ remain at normal brightness. Dimming follows the linear speed ramp in and out.
 Tune `swap_dim_strength` on Arena (default 0.6). Mouse-wheel selection still
 works through ordinary walls; sealed barriers and closed gates exclude targets.
 
-1. **First Contact:** 2400 × 1440, 12 enemies. A clockwise route through
-   four districts, with courtyard loops and two approaches around sealed pockets.
-2. **Crossfire:** 2880 × 1728, 16 enemies. A different gate arrangement takes
-   you down the west side, through the south, and back north on the east.
-3. **The Gauntlet:** 3360 × 2016, 20 enemies. Travel north, east, then south
-   through mirrored courtyards, firing lanes, and branching cover routes.
+1. **The Wrong Side:** 1920 × 1280, 12 enemies / 4 gunners. An intake loop
+   folds into a back office and loading dock. Possess across the service counter,
+   then choose between keeping a gun and taking the faster blue carrier.
+2. **Switchyard:** 2240 × 1280, 16 enemies / 7 gunners. Red freight and blue
+   maintenance wings are accessible in either order. Their gates open opposite
+   approaches to a central crossing; a sealed dispatch dogleg holds yellow.
+3. **The Borrowed Exit:** 2304 × 1536, 20 enemies / 10 gunners. Work inward
+   through a checkpoint and security ring into a vault. Gamma opens a short,
+   guarded return pocket ending at an exit beside the arrival area. The pocket
+   is sealed from arrival, so its guards cannot be borrowed at the start.
+4. **Demolition Court:** 1536 × 1024. Three offset cover islands and broad
+   circulation lanes surround the existing boss encounter. Reinforcements alternate
+   melee guards and shooters, starting with melee on each attempt. They use
+   clear, reachable positions inside the court; boss death unlocks its exit.
 
-Each district offers paths on both sides of its central cover. The sealed L
-around a key position has approaches around either end. Normal cover still
-supports short swap shortcuts, while sealed district boundaries enforce gate
-progression. Maps are roughly 6–12 times the original floor area; enemy counts
-are spread across four districts. Navigation, floor drawing, fog, and clear
-presentation use each scene's `level_bounds` metadata rather than a fixed arena.
+Ordinary-cover flanks place useful bodies inside normal swap range, with
+walkable detours around each partition. Key gates are embedded in sealed walls;
+each carrier is reachable before its matching gate. Initial encounters offer
+nearby non-carriers even when entering in a fragile body. Navigation, scenery,
+fog, and minimap framing use each scene's `level_bounds` metadata.
+
+The scenes are normal editable Godot layouts. `tools/build_levels.py` stores the
+explicit authored coordinates and regenerates all four scenes; if editing a
+scene by hand, update the builder before regenerating. Floor landmarks come
+from `Walls` → `metadata/landmarks`, rather than a repeated four-district grid.
+The brief `level_design_test.gd` checks both Switchyard wing orders, locked
+progression, walking completion with dead carriers, the three ordinary-wall
+flanks, recovery, and safe reinforcement landings.
 
 Each level has exactly three keys: **Alpha / red**, **Beta / blue**, and
 **Gamma / yellow**. Colored key icons and Greek letters identify their carriers;
@@ -224,8 +277,8 @@ a fatal countdown also transfers its keys, preventing a lost-key dead end.
 
 Walk close to the matching gate with its key to unlock it automatically; no new
 interaction binding is needed. The key is consumed and that gate stays open for
-the rest of the level. Closed gates cannot be bypassed by swapping. Violet
-hatched sealed walls obscure the space behind them with a grainy cloud mask;
+the rest of the level. Closed gates cannot be bypassed by swapping. Violet-gasketed
+reinforced sealed walls obscure the space behind them with a grainy cloud mask;
 open gates reveal a view through their passage. Ordinary gray cover still
 permits through-wall swaps. Fog tracks the current body and smoothed camera,
 including swap zoom, and covers the swap-focus overlay to avoid revealing
@@ -244,7 +297,10 @@ Reaching the active exit fades into **CLEARED** over 0.22 seconds, holds it for
 black and fades into view over 0.45 seconds; new runs also use this reveal.
 Combat stops during the clear announcement. Presentation uses real time and
 freezes during pause. Tune these durations on Arena. Final victory fades into
-the clear screen and holds there.
+its own cyan-framed **STILL BEATING** screen with **ALL LEVELS COMPLETE**, a
+large throbbing cyan heart, and **R / NEW RUN**. Its double heartbeat uses real
+time, inherits pause, and resets on a new run. It appears only after the boss
+exit; intermediate clears keep their existing presentation.
 During the announcement, the screen uses black fills with white outlines.
 The white banner uses Inter Black (weight 900), expanded across the full
 viewport at 70% opacity. The bundled font's license is in `assets/fonts/OFL.txt`.
@@ -314,9 +370,36 @@ Body Less, Ghosted, Stranded, or Second Death. A small GAME OVER subtext sits
 below the title, with no decorative skull beneath it. Defeat titles use a
 shared, expanded letter proportions based on the CLEARED banner. Each title
 uses the same horizontal and vertical scaling, with 48 px side margins and
-word wrapping; shorter words are not independently stretched to fill a line. Music eases to 45% pitch/playback speed. R restarts the run. Presentation
+word wrapping; shorter words are not independently stretched to fill a line. Music eases to 45% pitch/playback speed. After Game Over, R retries the current level with its entry body, health, and weapon. Presentation
 and its transition pause with gameplay; a fresh run restores normal music.
 
 A quick check is available with `godot --headless --path . --script
 res://tests/death_test.gd`. Without `--headless`, append `-- --screenshots` to
 capture the heart and Game Over presentation in `/tmp`.
+
+## Depot art and animation
+
+`assets/art/guard_atlas.png` contains eight 128 × 128 frames per row: idle,
+walk, punch, armed idle, armed walk, recoil, hit, and fallen. All frames have
+a fixed center pivot and face right; Godot draws them at 64 world pixels. The
+carbine is a separate asset so aiming remains immediate in every pose.
+`guard_outline.png` preserves those silhouettes on the clear/defeat screens.
+The original source generator is `tools/generate_depot_assets.py`; regenerate
+with `python3 tools/generate_depot_assets.py` (Pillow is an authoring dependency
+only). Existing sprites under `assets/sprites/` are untouched.
+
+`BodyArt` owns only cosmetic state. Idle, distance-based stepping, punch, recoil,
+and flinch follow simulation time. The internal cyan organism and possession
+settling use real time so they remain readable during swap slow motion. All
+animation inherits pause. Health, weapons, recovery and targeting rules stay
+in their existing scripts. Wounded uniforms retain their material colors.
+
+`DepotScenery` draws seeded concrete slabs, worn sector stencils, loading bays,
+tire scuffs, shell casings, crate straps, wall shadows and reinforced panels.
+It redraws on level load rather than regenerating decoration every frame.
+Decoration adds no collision, light-based visibility rules or navigation changes;
+existing wall/gate footprints and sealed fog remain authoritative.
+
+A brief check is available with `godot --headless --path . --script
+res://tests/art_test.gd`. Run without `--headless` and append `-- --screenshots`
+to capture the depot, swap focus and possession motion in `/tmp/npc-depot-*.png`.

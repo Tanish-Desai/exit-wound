@@ -16,9 +16,15 @@ func set_active(value: bool) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var tint := Color("70efd0") if active else Color("64747e")
-	draw_rect(Rect2(-exit_size * 0.5, exit_size), Color(tint, 0.12))
-	draw_rect(Rect2(-exit_size * 0.5, exit_size), tint, false, 3.0)
+	var tint := Color("d9d2a4") if active else Color("7f8873")
+	var rect := Rect2(-exit_size * 0.5, exit_size)
+	draw_rect(rect, Color("19251d"))
+	draw_rect(rect.grow(-4), Color("45513d"))
+	for y: int in range(int(rect.position.y + 8), int(rect.end.y - 4), 12):
+		draw_line(Vector2(rect.position.x + 5, y), Vector2(rect.end.x - 5, y), Color("29362a"), 2)
+	draw_rect(rect, tint, false, 3.0)
+	for x: float in [rect.position.x, rect.end.x]:
+		draw_line(Vector2(x, -exit_size.y * 0.5 + 6), Vector2(x, exit_size.y * 0.5 - 6), tint, 5)
 	draw_line(Vector2(-16, 0), Vector2(16, 0), tint, 3.0, true)
 	draw_polyline(PackedVector2Array([Vector2(5, -11), Vector2(16, 0), Vector2(5, 11)]), tint, 3.0, true)
 	var font: Font = ThemeDB.fallback_font

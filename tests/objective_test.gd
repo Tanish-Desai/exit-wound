@@ -50,12 +50,13 @@ func run() -> void:
 	arena.load_level(0)
 	var minimap: Control = arena.get_node("HUD/Minimap")
 	assert(minimap.explored.is_empty(), "Level change must reset exploration")
+	var spawn: Vector2 = arena.player.position
+	arena.player.position = Vector2(544, 352)
 	minimap.reveal_near_player()
 	assert(not minimap.explored.is_empty())
-	assert(not minimap.explored.has(minimap.cell_at(Vector2(1248, 840))), "Sealed spine must conceal the next district")
+	assert(not minimap.explored.has(minimap.cell_at(Vector2(688, 352))), "Closed Alpha must conceal the office")
 	var explored_cell: Vector2i = minimap.cell_at(arena.player.position)
-	var spawn: Vector2 = arena.player.position
-	arena.player.position = Vector2(1400, 1000)
+	arena.player.position = Vector2(784, 352)
 	minimap.reveal_near_player()
 	assert(minimap.explored.has(explored_cell), "Exploration must survive a change of position or body")
 	arena.player.position = spawn
