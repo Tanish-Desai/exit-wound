@@ -7,6 +7,17 @@ uniform vec2 player_position;
 uniform vec4 arena_bounds;
 uniform float obscurity = 0.97;
 
+varying vec2 viewport_position;
+
+void vertex() {
+	// Match the logical canvas coordinates supplied by barrier_fog.gd.
+	// FRAGCOORD uses render-target pixels, which differ under window stretch
+	// (especially in an embedded/resized web export).
+	// The full-viewport ColorRect starts at (0, 0) in its CanvasLayer.
+	// Keep its untransformed vertices: CANVAS_MATRIX also includes stretch.
+	viewport_position = VERTEX;
+}
+
 float noise(vec2 point) {
 	return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -19,7 +30,7 @@ float cloud(vec2 point) {
 }
 
 void fragment() {
-	vec2 point = FRAGCOORD.xy;
+	vec2 point = viewport_position;
 	vec2 direction = point - player_position;
 	vec2 safe_direction = mix(vec2(0.0001), direction, greaterThan(abs(direction), vec2(0.0001)));
 	bool hidden = false;

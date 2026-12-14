@@ -1,0 +1,10 @@
+Generated with the built-in image_gen tool, using a rendered title-screen screenshot as the style reference.
+
+Use case: ads-marketing
+Asset type: finished itch.io game cover thumbnail, landscape 1260 x 1000 pixels, aspect ratio 315:250.
+Create a striking minimalist cover for the tactical body-swapping game EXIT WOUND using the supplied title-screen screenshot as the typography and visual-design reference. This is a new cover, not a screenshot with buttons.
+Text (verbatim): "EXIT" on the first line, "WOUND" on the second. No other text.
+Typography: closely match the reference's Inter Black variable font weight 900, extremely heavy wide geometric sans serif capitals with the same stretched proportions and tight spacing. Huge pale grey-white lettering, clean sharp edges, left aligned, filling most of the left and central area. Readable at small thumbnail size. Generous outer safe margins.
+Background: pure near-black with very faint thin desaturated teal architectural top-down map outlines and a few tiny body circles, as in the reference. Restrained, graphic, ominous.
+Main subject: one large cyan gooey body-swapping parasite floating across the lower-right area of the title composition. It is a faceless organic amoeboid teardrop blob with a rounded leading mass, irregular lobed silhouette and a curling tapered viscous tail, a few small detached cyan droplets. Bright mint-cyan rim #70efd0, teal translucent goo #167c78, a dark petrol inner nucleus #123b47, one pale mint wet specular glint. Clearly fluid and alive, not a snake, worm, heart or animal. Graphic illustration with restrained glossy dimension and an understated cyan halo, consistent with the game's spare shapes. The tail can curve between the title lines but do not obscure letter readability. Strong clean contrast, black negative space. Only title and parasite prominent.
+Constraints: preserve title-screen visual language; no menu buttons, HUD, version text, slogans, people, weapons, blood, eyes, mouth, extra logos or watermark. Avoid generic horror distressed fonts, science-fiction chrome typography or busy scenery.
